@@ -1,0 +1,217 @@
+import { COUNTER } from '../../../Shared/ids.ts'
+import { addUsage, allergyConflicts, lineUsage, normalizeChoice, unitPrice, money } from '../../../Shared/menu/logic.ts'
+import { costOf } from '../../../Shared/inventory/types.ts'
+import { isStatus, withCancel, withStatus } from '../../../Shared/orders/lifecycle.ts'
+import { isOpen, type AllergyAlert, type NewOrderInput, type OrderLine, type OrderSource, type OrderStatus, type SystemOrder } from '../../../Shared/orders/types.ts'
+import { loyaltyOf } from '../../../Shared/customers/logic.ts'
+import type { Customer } from '../../../Shared/customers/types.ts'
+import type { Env } from '../env.ts'
+import { all, batch, first, parse, stmt } from '../lib/db.ts'
+import { fail, num, text } from '../lib/http.ts'
+import { clockOf, getSettings, tax } from '../lib/settings.ts'
+import { acceptsOrders, bump, checkTable, emit, getBranch, nextTicket } from './branch.ts'
+import { getCustomer, guestOf } from './customers.ts'
+import { ingredientMap, menuIndex, soldOutOf, stockMoves } from './menu.ts'
+
+export interface OrderRow {
+  id: string; branch_id: string; no: number; ts: number; table_id: string; takeaway: number; status: string; stations: string
+  cancelled: number; source: string; lines: string; pay: string | null; paid: number; note: string | null; member_id: string | null
+  guest: string | null; allergy: string | null; subtotal: number; discount: number; discount_reason: string | null; tax: number; total: number
+  usage: string | null; cost: number; costed: number; pointed: number; rewarded: number; ready_ts: number | null; done_ts: number | null
+}
+
+export function toOrder(r: OrderRow): SystemOrder {
+  return {
+    id: r.id, branchId: r.branch_id, no: r.no, ts: r.ts, table: r.table_id, takeaway: !!r.takeaway, status: r.status as OrderStatus,
+    stations: parse<Record<string, OrderStatus>>(r.stations, {}), source: r.source as OrderSource, lines: parse<OrderLine[]>(r.lines, []),
+    subtotal: r.subtotal, tax: r.tax, total: r.total, cost: r.cost, costed: !!r.costed,
+    ...(r.cancelled ? { cancelled: true } : {}), ...(r.pay ? { pay: r.pay as 'cash' | 'card' } : {}), ...(r.paid ? { paid: true } : {}),
+    ...(r.note ? { note: r.note } : {}), ...(r.member_id ? { member: r.member_id } : {}), ...(r.guest ? { guest: parse(r.guest, undefined) } : {}),
+    ...(r.allergy ? { allergy: parse<AllergyAlert | undefined>(r.allergy, undefined) } : {}),
+    ...(r.discount ? { discount: r.discount, ...(r.discount_reason ? { discountReason: r.discount_reason } : {}) } : {}),
+    ...(r.ready_ts ? { readyTs: r.ready_ts } : {}), ...(r.done_ts ? { doneTs: r.done_ts } : {})
+  }
+}
+
+export const orderRow = (env: Env, id: string) => first<OrderRow>(env, 'SELECT * FROM orders WHERE id = ?', id)
+
+/** What the screens of a branch show: every open order and those closed in the last day. */
+export async function screenOrders(env: Env, branchId: string, now: number): Promise<SystemOrder[]> {
+  const rows = await all<OrderRow>(env,
+    `SELECT * FROM orders WHERE branch_id = ? AND (ts > ? OR (cancelled = 0 AND status != 'done')) ORDER BY ts`, branchId, now - 86_400_000)
+  return rows.map(toOrder)
+}
+
+export async function ordersBetween(env: Env, branchId: string | null, from: number, to: number): Promise<SystemOrder[]> {
+  const rows = branchId
+    ? await all<OrderRow>(env, 'SELECT * FROM orders WHERE branch_id = ? AND ts >= ? AND ts < ? ORDER BY ts', branchId, from, to)
+    : await all<OrderRow>(env, 'SELECT * FROM orders WHERE ts >= ? AND ts < ? ORDER BY ts', from, to)
+  return rows.map(toOrder)
+}
+
+/** Lines from a sender, checked and priced against the menu. The sender's own prices are never trusted. */
+async function priceLines(env: Env, branchId: string, raw: unknown, member: Customer | null) {
+  if (!Array.isArray(raw) || !raw.length || raw.length > 50) fail(400, 'bad order')
+  const [menu, soldOut, ingredients] = await Promise.all([menuIndex(env), soldOutOf(env, branchId), ingredientMap(env)])
+  const lines: OrderLine[] = []
+  const usage: Record<string, number> = {}
+  let costed = true
+  const allergy: AllergyAlert = { allergens: [], items: [], cross: [] }
+  const gone: string[] = []
+  for (const x of raw as Record<string, unknown>[]) {
+    const id = text(x?.id, 40)
+    const item = menu.items.get(id)
+    const cat = menu.categoryOf.get(id)
+    if (!item || !cat) fail(400, 'unknown item', { item: id })
+    if (soldOut.includes(id)) { gone.push(id); continue }
+    const c = normalizeChoice(item!, {
+      id, qty: num(x.qty, 1, 99) ?? 1, size: text(x.size, 4) || undefined, milk: text(x.milk, 16) || undefined,
+      without: Array.isArray(x.without) ? x.without.map(String) : undefined, extra: Array.isArray(x.extra) ? x.extra.map(String) : undefined
+    })
+    lines.push({ ...c, price: unitPrice(item!, c), station: cat!.station })
+    if (!item!.recipe?.length) costed = false
+    addUsage(usage, lineUsage(item!, c))
+    if (member?.allergies.length) {
+      const hit = allergyConflicts(item!, c, member.allergies)
+      for (const a of [...hit.contains, ...hit.may]) if (!allergy.allergens.includes(a)) allergy.allergens.push(a)
+      if (hit.contains.length && !allergy.items.includes(id)) allergy.items.push(id)
+      else if (hit.may.length && !allergy.cross.includes(id)) allergy.cross.push(id)
+    }
+  }
+  if (gone.length) fail(409, 'sold out', { items: gone })
+  return { lines, usage, cost: costOf(usage, ingredients), costed, allergy: allergy.allergens.length ? allergy : null, menu }
+}
+
+/**
+ * Creates an order: checked, priced, stock taken out, a loyalty point given, the kitchen told. A sender
+ * that retries with the same id gets the same order back.
+ */
+export async function createOrder(env: Env, branchId: string, raw: Record<string, unknown>, source: OrderSource, member: Customer | null): Promise<{ order: SystemOrder; customer?: Customer }> {
+  const input = raw as unknown as Partial<NewOrderInput>
+  const id = text(input.id, 64)
+  if (!/^[\w-]{6,64}$/.test(id)) fail(400, 'bad id')
+  const existing = await orderRow(env, id)
+  // a retry gets its own order back; someone else's id is refused, so ids cannot be used to read other guests' orders
+  if (existing) return existing.branch_id === branchId && (existing.member_id ?? null) === (member?.id ?? null) ? { order: toOrder(existing) } : fail(409, 'id taken')
+
+  const branch = await getBranch(env, branchId)
+  if (!acceptsOrders(branch)) fail(409, 'closed')
+  const table = text(input.table, 16) || COUNTER
+  await checkTable(env, branchId, table)
+  const { lines, usage, cost, costed, allergy, menu } = await priceLines(env, branchId, input.lines, member)
+
+  const now = Date.now()
+  const [settings, clock] = await Promise.all([getSettings(env), clockOf(env)])
+  const subtotal = money(lines.reduce((s, l) => s + l.price * l.qty, 0))
+
+  // a completed loyalty card pays for the cheapest drink of the order
+  let discount = 0
+  let rewarded = false
+  if (input.reward === true && member && loyaltyOf(member).rewards > 0) {
+    const drinks = lines.filter(l => menu.categoryOf.get(l.id)?.kind === 'drink')
+    if (!drinks.length) fail(400, 'no drink for the reward')
+    discount = Math.min(...drinks.map(l => l.price))
+    rewarded = true
+  }
+  const taxAmount = tax(subtotal - discount, settings)
+  const total = money(subtotal - discount + taxAmount)
+  const no = await nextTicket(env, branchId, clock.dayKey(now))
+  const stations = Object.fromEntries([...new Set(lines.map(l => l.station))].map(s => [s, 'received']))
+  const pay = input.pay === 'cash' || input.pay === 'card' ? input.pay : null
+  // a stamp is given when the money is: an order the till or the waiter rang up is paid now, a guest's own order when the waiter collects it
+  const earnsNow = !!member && !!pay
+  const note = text(input.note, 200) || null
+
+  await batch(env, [
+    stmt(env, `INSERT INTO orders (id, branch_id, no, ts, table_id, takeaway, status, stations, source, lines, pay, paid, note, member_id, guest, allergy,
+      subtotal, discount, discount_reason, tax, total, usage, cost, costed, pointed, rewarded) VALUES (?, ?, ?, ?, ?, ?, 'received', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      id, branchId, no, now, table, input.takeaway === true || table === COUNTER && source === 'guest' ? 1 : 0, JSON.stringify(stations), source, JSON.stringify(lines),
+      pay, pay ? 1 : 0, note, member?.id ?? null, member ? JSON.stringify(guestOf(member)) : null, allergy ? JSON.stringify(allergy) : null,
+      subtotal, discount, rewarded ? 'reward' : null, taxAmount, total, JSON.stringify(usage), cost, costed ? 1 : 0, earnsNow ? 1 : 0, rewarded ? 1 : 0),
+    ...stockMoves(env, branchId, usage, -1, 'order', id, now),
+    ...(member ? [stmt(env, `UPDATE customers SET points = points + ?, rewards_used = rewards_used + ?, last_visit = ?, last_branch = ? WHERE id = ?`, earnsNow ? 1 : 0, rewarded ? 1 : 0, now, branchId, member.id)] : []),
+    emit(env, branchId, 'order.created', { id, no, table, source, items: lines.reduce((s, l) => s + l.qty, 0), total, allergy: !!allergy }),
+    bump(env, branchId)
+  ])
+  const order = toOrder((await orderRow(env, id))!)
+  return { order, ...(member ? { customer: await getCustomer(env, member.id) } : {}) }
+}
+
+/** Moves an order (or one station of it) to a status. */
+export async function setOrderStatus(env: Env, branchId: string, id: string, status: unknown, station?: string): Promise<SystemOrder> {
+  const row = await orderRow(env, id)
+  if (!row || row.branch_id !== branchId) return fail(404, 'unknown order')
+  if (!isStatus(status)) return fail(400, 'bad status')
+  const o = toOrder(row)
+  const next = withStatus(o, status, Date.now(), station)
+  if (next === o) return o
+  await batch(env, [
+    stmt(env, 'UPDATE orders SET status = ?, stations = ?, ready_ts = ?, done_ts = ? WHERE id = ?', next.status, JSON.stringify(next.stations), next.readyTs ?? null, next.doneTs ?? null, id),
+    emit(env, branchId, 'order.status', { id, no: o.no, table: o.table, status: next.status, ...(station ? { station } : {}) }),
+    bump(env, branchId)
+  ])
+  return next
+}
+
+/** Cancels an order: its stock goes back, its loyalty point and any reward are given back. */
+export async function cancelOrder(env: Env, branchId: string, id: string): Promise<SystemOrder> {
+  const row = await orderRow(env, id)
+  if (!row || row.branch_id !== branchId) return fail(404, 'unknown order')
+  const o = toOrder(row)
+  if (o.cancelled) return o
+  const now = Date.now()
+  const next = withCancel(o, now)
+  await batch(env, [
+    stmt(env, 'UPDATE orders SET cancelled = 1, status = ?, done_ts = ?, pointed = 0, rewarded = 0 WHERE id = ?', next.status, now, id),
+    ...stockMoves(env, branchId, parse<Record<string, number>>(row.usage, {}), 1, 'cancel', id, now),
+    ...(row.member_id && (row.pointed || row.rewarded) ? [stmt(env, 'UPDATE customers SET points = MAX(0, points - ?), rewards_used = MAX(0, rewards_used - ?) WHERE id = ?', row.pointed, row.rewarded, row.member_id)] : []),
+    emit(env, branchId, 'order.cancelled', { id, no: o.no, table: o.table }),
+    bump(env, branchId)
+  ])
+  return next
+}
+
+/**
+ * The cashier or the waiter takes the money for an order the guest placed from their table. That is also
+ * when the guest's loyalty stamp is earned, so orders made and never paid for give nothing.
+ */
+export async function settleOrder(env: Env, branchId: string, id: string, pay: unknown): Promise<{ order: SystemOrder; member?: string }> {
+  if (pay !== 'cash' && pay !== 'card') return fail(400, 'bad pay')
+  const row = await orderRow(env, id)
+  if (!row || row.branch_id !== branchId) return fail(404, 'unknown order')
+  if (row.cancelled) return fail(409, 'cancelled')
+  if (row.paid) return { order: toOrder(row) }
+  const now = Date.now()
+  const stamp = !!row.member_id && !row.pointed
+  await batch(env, [
+    stmt(env, 'UPDATE orders SET pay = ?, paid = 1, pointed = ? WHERE id = ?', pay, stamp ? 1 : row.pointed, id),
+    ...(stamp ? [stmt(env, 'UPDATE customers SET points = points + 1, last_visit = ?, last_branch = ? WHERE id = ?', now, branchId, row.member_id)] : []),
+    stmt(env, `DELETE FROM table_calls WHERE branch_id = ? AND table_id = ? AND kind = 'unpaid' AND NOT EXISTS (SELECT 1 FROM orders WHERE branch_id = ? AND table_id = ? AND cancelled = 0 AND paid = 0)`, branchId, row.table_id, branchId, row.table_id),
+    emit(env, branchId, 'order.paid', { id, no: row.no, table: row.table_id, pay }),
+    bump(env, branchId)
+  ])
+  return { order: toOrder((await orderRow(env, id))!), ...(stamp ? { member: row.member_id! } : {}) }
+}
+
+/** A guest's orders, newest first. */
+export async function memberOrders(env: Env, memberId: string, limit = 30): Promise<SystemOrder[]> {
+  return (await all<OrderRow>(env, 'SELECT * FROM orders WHERE member_id = ? ORDER BY ts DESC LIMIT ?', memberId, limit)).map(toOrder)
+}
+
+/**
+ * Minutes until an open order is likely ready: how long this branch's recent orders took from received
+ * to ready, times the orders in front of it. Null when there is no history to go by.
+ */
+export async function etaMinutes(env: Env, o: SystemOrder): Promise<number | null> {
+  if (!isOpen(o) || o.status === 'ready') return o.status === 'ready' ? 0 : null
+  const recent = await all<{ ts: number; ready_ts: number }>(env,
+    'SELECT ts, ready_ts FROM orders WHERE branch_id = ? AND ready_ts IS NOT NULL AND cancelled = 0 AND ts > ? ORDER BY ts DESC LIMIT 40', o.branchId, Date.now() - 14 * 86_400_000)
+  if (recent.length < 3) return null
+  const took = recent.map(r => (r.ready_ts - r.ts) / 60_000).sort((a, b) => a - b)
+  const median = took[Math.floor(took.length / 2)]
+  const ahead = (await first<{ n: number }>(env,
+    `SELECT COUNT(*) AS n FROM orders WHERE branch_id = ? AND cancelled = 0 AND status IN ('received', 'preparing') AND ts < ?`, o.branchId, o.ts))?.n ?? 0
+  const elapsed = (Date.now() - o.ts) / 60_000
+  // orders in front share the kitchen; a third of a median each is what a busy bar shows
+  return Math.max(1, Math.round(median + ahead * median / 3 - elapsed))
+}

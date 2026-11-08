@@ -1,0 +1,57 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "plana-api",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "PlanA/backend/src/server.js"
+      ],
+      "port": 8787
+    },
+    {
+      "name": "plana-client",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "PlanA/Client/node_modules/vite/bin/vite.js",
+        "PlanA/Client",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "plana-staff",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "PlanA/loyalty system/node_modules/vite/bin/vite.js",
+        "PlanA/loyalty system",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5174
+    },
+    {
+      "name": "planb",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "PlanB/Backend/scripts/dev.mjs"
+      ],
+      "port": 8787
+    },
+    {
+      "name": "planb-client",
+      "runtimeExecutable": "node",
+      "runtimeArgs": [
+        "PlanB/Client/node_modules/vite/bin/vite.js",
+        "PlanB/Client",
+        "--port",
+        "5178",
+        "--strictPort",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5178
+    }
+  ]
+}

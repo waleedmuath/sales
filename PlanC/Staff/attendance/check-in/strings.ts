@@ -1,0 +1,20 @@
+export const S = {
+  title: ['تسجيل الحضور', 'Check in'],
+  home: ['الرئيسية', 'Home'],
+  online: ['متصل', 'Online'],
+  offline: ['غير متصل', 'Offline'],
+  pick: ['اختر اسمك', 'Pick your name'],
+  empty: ['لا يوجد موظفون', 'No staff yet'],
+  onShift: ['على الوردية منذ {time}', 'On shift since {time}'],
+  offShift: ['خارج الوردية', 'Off shift'],
+  padIn: ['دخول: {name}', 'Check in: {name}'],
+  padOut: ['خروج: {name}', 'Check out: {name}'],
+  padSub: ['أدخل رمزك السري', 'Enter your PIN'],
+  wrongPin: ['الرمز غير صحيح', 'Wrong PIN'],
+  locked: ['محاولات كثيرة، انتظر دقيقة', 'Too many tries, wait a minute'],
+  conflict: ['الحالة تغيّرت، حاول مرة أخرى', 'Status changed, try again'],
+  failed: ['تعذّر الاتصال بالخادم', 'Could not reach the server'],
+  checkedIn: ['سُجّل دخول {name} الساعة {time}', '{name} checked in at {time}'],
+  late: ['تأخير {m} د', '{m} min late'],
+  checkedOut: ['سُجّل خروج {name} الساعة {time} · مدة العمل {hours}', '{name} checked out at {time} · worked {hours}']
+} as const

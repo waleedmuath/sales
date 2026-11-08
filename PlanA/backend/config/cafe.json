@@ -1,0 +1,27 @@
+{
+  "table": "07",
+  "timezone": "Asia/Amman",
+  "wifi": {
+    "ssid": "Marouf_Guest",
+    "password": "maroufcoffee"
+  },
+  "loyalty": {
+    "goal": 10,
+    "since": "2024",
+    "welcomeStamps": 2
+  },
+  "pager": {
+    "receivedFor": 6,
+    "readyAfter": 30
+  },
+  "links": {
+    "website": "https://maroufcoffee.com/",
+    "review": "https://www.google.com/maps/search/?api=1&query=Marouf%20Coffee",
+    "menu": "https://maroufcoffee.com/menu-cafe/",
+    "findUs": "https://maroufcoffee.com/find-us/",
+    "instagram": "https://www.instagram.com/maroufcoffeeofficial/",
+    "facebook": "https://www.facebook.com/MaroufCoffee",
+    "x": "https://twitter.com/maroufcoffee",
+    "youtube": "https://www.youtube.com/@MaroufOfficial"
+  }
+}

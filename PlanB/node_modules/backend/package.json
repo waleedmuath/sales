@@ -1,0 +1,25 @@
+{
+  "name": "backend",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "typecheck": "tsc -p tsconfig.json",
+    "db:migrate": "wrangler d1 migrations apply planb --local",
+    "db:migrate:remote": "wrangler d1 migrations apply planb --remote",
+    "deploy": "wrangler d1 migrations apply planb --remote && wrangler deploy",
+    "wallet-assets": "node scripts/wallet-assets.mjs",
+    "test": "node --import ./test/register.mjs --disable-warning=ExperimentalWarning --test test/*.test.ts"
+  },
+  "dependencies": {
+    "fflate": "^0.8.2",
+    "node-forge": "^1.3.1"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251001.0",
+    "@types/node-forge": "^1.3.11",
+    "typescript": "~7.0.2",
+    "wrangler": "^4.156.0",
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}

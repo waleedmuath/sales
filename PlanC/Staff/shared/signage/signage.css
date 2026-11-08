@@ -1,0 +1,25 @@
+/* Content on a screen. Everything is sized in container units (cqw), so the plan's small screen and a real TV match. */
+.sg-box {
+  position: relative; width: 100%; height: 100%; overflow: hidden; container-type: size;
+  background: #0E0D0B; color: #F5F2ED; font-family: var(--f-ar);
+}
+.sg-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+.sg-text {
+  position: absolute; inset: 0; display: grid; place-items: center; padding: 6cqw; text-align: center; white-space: pre-line;
+  font-size: 7cqw; font-weight: 700; line-height: 1.35; color: #EAD8AA;
+  background: radial-gradient(circle at 50% 40%, #2C261C, #0E0D0B 70%);
+}
+
+.sg-note { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqw; color: #A9A299; font-size: 4cqw; font-weight: 600; text-align: center; padding: 4cqw; }
+.sg-note svg { width: 10cqw; height: 10cqw; }
+
+.sg-menu { position: absolute; inset: 0; padding: 4cqw 5cqw; display: flex; flex-direction: column; gap: 2.5cqw; background: linear-gradient(160deg, #1C1A17, #0E0D0B); }
+.sg-menu h2 { margin: 0; display: flex; align-items: baseline; gap: 2cqw; font-size: 5.5cqw; color: #EAD8AA; }
+.sg-menu h2 span { font-size: 3cqw; color: #A9A299; direction: ltr; }
+.sg-menu ul { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; align-content: start; gap: 1.8cqw 4cqw; }
+.sg-menu.two ul { grid-template-columns: 1fr 1fr; }
+.sg-menu li { display: flex; align-items: baseline; justify-content: space-between; gap: 2cqw; padding-bottom: 1.2cqw; border-bottom: 1px solid rgba(245, 242, 237, .14); }
+.sg-menu .nm { font-size: 3.6cqw; font-weight: 700; }
+.sg-menu .nm small { display: block; font-size: 2.2cqw; color: #A9A299; font-weight: 600; direction: ltr; text-align: start; }
+.sg-menu b { font-family: var(--f-mono); font-size: 3.4cqw; color: #D3B077; direction: ltr; white-space: nowrap; }

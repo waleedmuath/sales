@@ -1,0 +1,20 @@
+# Copy to .dev.vars for `wrangler dev`, and set each with `wrangler secret put <NAME>` for production.
+# (ENVIRONMENT is production in wrangler.jsonc; only .dev.vars on your computer sets development.)
+# Nothing here is needed to run locally with SMS_PROVIDER=console; each block switches a real service on.
+
+# --- SMS: Twilio (SMS_PROVIDER=twilio)
+TWILIO_ACCOUNT_SID=
+TWILIO_AUTH_TOKEN=
+
+# --- SMS: Unifonic (SMS_PROVIDER=unifonic)
+UNIFONIC_APP_SID=
+
+# --- Apple Wallet: the pass type certificate and its key (PEM), and Apple's WWDR G4 intermediate (PEM)
+APPLE_PASS_CERT=
+APPLE_PASS_KEY=
+APPLE_PASS_KEY_PASSWORD=
+APPLE_WWDR_CERT=
+
+# --- Google Wallet: a service account of the issuer (its email and private key, PEM)
+GOOGLE_WALLET_SA_EMAIL=
+GOOGLE_WALLET_SA_KEY=

@@ -1,0 +1,561 @@
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
+import { useApp } from '../../hooks/useApp';
+import { sfx } from '../../utils/sfx';
+import { buzz } from '../../utils/helpers';
+import { reduceMotion } from '../../utils/motion';
+import { useBackLevels } from '../../utils/backStack';
+import { storage } from '../../services/storage';
+import type { SystemOrder } from '@shared/orders/types.ts';
+import { COFFEE_ITEMS, loadMenu, TREAT_ITEMS } from '../menu/data';
+import { addLine, bumpLine, viewCart } from '../menu/cart';
+import { ALLERGENS, MILKS } from '../../constants/cafe';
+import { ApiError } from '../../services/api';
+import { flyHeroes, snapshotHeroes } from '../menu/hero';
+import type { HeroSnap } from '../menu/hero';
+import type { PagedWheel } from '../menu/wheel';
+import {
+  CheckoutPage,
+  DetailsPage,
+  HomePage,
+  IconBag,
+  IconCheckCircle,
+  IconChevronLeft,
+  IconClose,
+  IconLayers,
+  IconList,
+  IconX,
+  IntroPage,
+  TreatsPage
+} from '../menu/pages';
+import { euro, itemLabel, setCurrency, wheelStart } from '../menu/model';
+import type { Kind, Size, Stage, View } from '../menu/model';
+
+/* coffee-master's Navigator: a stack of pages that fade over each other (300 ms, 800 ms into the
+   menu) while shared cups and names fly between them as Heroes. */
+type RouteData =
+  | { name: 'intro' }
+  | { name: 'home' }
+  | { name: 'details'; kind: Kind; index: number }
+  | { name: 'treats'; coffee: number }
+  | { name: 'checkout'; coffee: number | null; treat: number | null };
+type Route = RouteData & { key: number };
+type Receipt = { order: SystemOrder; date: string };
+
+const RECEIPT_MS = 400;
+const VIEW_KEY = 'marouf.menuView';
+const INTRO_HOLD_MS = 280; // the intro shows for a beat while the menu grows in, then flows into the list by itself
+
+/* DateTime.now() as the receipt prints it: 2026-10-30 14:05:09 */
+function timestamp() {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+}
+
+export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) => {
+  const { closeSheet, showToast, isAr, prefs, server, profile, signedIn, openSheet, tableNumber, t: tr, L } = useApp();
+  const [ar, setAr] = useState(isAr);
+  const [takeaway, setTakeaway] = useState(!tableNumber);
+  const [sending, setSending] = useState(false);
+  const [useReward, setUseReward] = useState(false);
+  // the menu for this visit: what this branch has, less what the guest asked to hide
+  const [ready, setReady] = useState(() => {
+    if (server.menu) {
+      setCurrency(server.config?.settings.currency ?? 'JOD');
+      loadMenu(server.menu, signedIn ? profile : null);
+    }
+    return COFFEE_ITEMS.length + TREAT_ITEMS.length > 0;
+  });
+
+  useEffect(() => {
+    if (server.menu) {
+      setCurrency(server.config?.settings.currency ?? 'JOD');
+      const hidden = loadMenu(server.menu, signedIn ? profile : null);
+      if (hidden && signedIn) setTimeout(() => showToast(tr('hiddenItems', { n: hidden })), 900);
+      setReady(COFFEE_ITEMS.length + TREAT_ITEMS.length > 0);
+    }
+  }, [server.menu, server.config, signedIn, profile, showToast, tr]);
+  const [stack, setStack] = useState<Route[]>([{ key: 0, name: 'intro' }]);
+  const [stage, setStage] = useState<Stage | null>(null);
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [tab, setTab] = useState<Kind>('coffee');
+  const [view, setView] = useState<View>(() => (storage.get<string>(VIEW_KEY, 'wheel') === 'list' ? 'list' : 'wheel'));
+
+  const appRef = useRef<HTMLDivElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
+  const flightsRef = useRef<HTMLDivElement | null>(null);
+  const receiptElRef = useRef<HTMLDivElement | null>(null);
+  const backRef = useRef<() => void>(() => {});
+  const stackRef = useRef(stack);
+  const keyRef = useRef(1);
+  const pages = useRef(new Map<number, HTMLDivElement>());
+  const wheels = useRef(new Map<number, PagedWheel>());
+  const sizes = useRef(new Map<number, Size>());
+  const wheelAt = useRef<Record<Kind, number>>({ coffee: wheelStart('coffee'), treat: wheelStart('treat') }); // each tab's wheel comes back where it was left
+  const tabRef = useRef(tab);
+  const busy = useRef(false);
+  const queuedBack = useRef(false);
+  const receiptRef = useRef<Receipt | null>(null);
+  const receiptTimer = useRef(0);
+  const vibRef = useRef(prefs.vib);
+  const pending = useRef<{ fromKey: number; toKey: number; duration: number; replace: boolean; snap: Map<string, HeroSnap> } | null>(null);
+
+  useLayoutEffect(() => {
+    vibRef.current = prefs.vib;
+    receiptRef.current = receipt;
+    tabRef.current = tab;
+  });
+
+  // the stage is measured, not assumed: fullscreen, rotation and the URL bar all resize it
+  useLayoutEffect(() => {
+    const app = appRef.current;
+    const st = stageRef.current;
+    if (!app || !st) return;
+    const measure = () => {
+      const W = st.clientWidth;
+      const Hs = st.clientHeight;
+      const H = app.clientHeight;
+      if (!W || !Hs) return;
+      setStage(prev => (prev && prev.W === W && prev.Hs === Hs && prev.H === H ? prev : { W, Hs, H }));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(app);
+    ro.observe(st);
+    return () => ro.disconnect();
+  }, []);
+
+  /* while pages swap the stage ignores touches; a back press waits for the swap to end */
+  const setBusy = useCallback((on: boolean) => {
+    busy.current = on;
+    stageRef.current?.classList.toggle('busy', on);
+  }, []);
+
+  const settle = useCallback(() => {
+    setBusy(false);
+    if (queuedBack.current) {
+      queuedBack.current = false;
+      backRef.current();
+    }
+  }, [setBusy]);
+
+  const popTo = useCallback((index: number, duration = 300) => {
+    const s = stackRef.current;
+    const st = stageRef.current;
+    const fl = flightsRef.current;
+    if (busy.current || index < 0 || index >= s.length - 1 || !st || !fl) return;
+    const topEl = pages.current.get(s[s.length - 1].key);
+    const destEl = pages.current.get(s[index].key);
+    if (!topEl || !destEl) return;
+    setBusy(true);
+    const d = reduceMotion() ? 0 : duration;
+    destEl.style.visibility = 'visible';
+    const clip = st.getBoundingClientRect();
+    const from = snapshotHeroes(topEl, clip);
+    const to = snapshotHeroes(destEl, clip);
+    const fade = d ? topEl.animate([{ opacity: 1 }, { opacity: 0 }], { duration: d, easing: 'linear', fill: 'forwards' }).finished.catch(() => {}) : null;
+    sfx.swap(true);
+    buzz(5, vibRef.current);
+    Promise.all([flyHeroes(fl, from, to, d), fade]).then(() => {
+      stackRef.current = s.slice(0, index + 1);
+      flushSync(() => setStack(stackRef.current));
+      destEl.style.visibility = '';
+      settle();
+    });
+  }, [setBusy, settle]);
+
+  /* replace: the page underneath leaves the stack once covered (the intro is never gone back to) */
+  const push = useCallback((data: RouteData, duration = 300, replace = false) => {
+    const s = stackRef.current;
+    const st = stageRef.current;
+    if (busy.current || !st) return;
+    const fromEl = pages.current.get(s[s.length - 1].key);
+    if (!fromEl) return;
+    setBusy(true);
+    const key = keyRef.current++;
+    pending.current = {
+      fromKey: s[s.length - 1].key,
+      toKey: key,
+      duration: reduceMotion() ? 0 : duration,
+      replace,
+      snap: snapshotHeroes(fromEl, st.getBoundingClientRect())
+    };
+    stackRef.current = [...s, { ...data, key }];
+    setStack(stackRef.current);
+    if (!replace) {
+      sfx.swap();
+      buzz(6, vibRef.current);
+    }
+  }, [setBusy]);
+
+  // the pushed page is in the DOM: fade it in over the old one while the heroes fly
+  useLayoutEffect(() => {
+    const p = pending.current;
+    if (!p) return;
+    pending.current = null;
+    const fromEl = pages.current.get(p.fromKey);
+    const toEl = pages.current.get(p.toKey);
+    const st = stageRef.current;
+    const fl = flightsRef.current;
+    if (!fromEl || !toEl || !st || !fl) {
+      settle();
+      return;
+    }
+    fromEl.style.visibility = 'visible';
+    const to = snapshotHeroes(toEl, st.getBoundingClientRect());
+    const fade = p.duration ? toEl.animate([{ opacity: 0 }, { opacity: 1 }], { duration: p.duration, easing: 'linear' }).finished.catch(() => {}) : null;
+    Promise.all([flyHeroes(fl, p.snap, to, p.duration), fade]).then(() => {
+      fromEl.style.visibility = '';
+      if (p.replace) {
+        stackRef.current = stackRef.current.filter(r => r.key !== p.fromKey);
+        flushSync(() => setStack(stackRef.current));
+      }
+      settle();
+    });
+  }, [stack, settle]);
+
+  /* ---------- receipt: slides up as a dialog over everything (showGeneralDialog) ---------- */
+  const openReceipt = (order: SystemOrder) => {
+    if (receiptRef.current) return;
+    clearTimeout(receiptTimer.current);
+    setReceipt({ order, date: timestamp() });
+    sfx.success();
+    buzz(10, vibRef.current);
+  };
+
+  const closeReceipt = useCallback((after?: () => void) => {
+    receiptElRef.current?.classList.remove('in');
+    clearTimeout(receiptTimer.current);
+    receiptTimer.current = window.setTimeout(() => {
+      setReceipt(null);
+      after?.();
+    }, reduceMotion() ? 0 : RECEIPT_MS);
+  }, []);
+
+  // mounted below the screen, then slid in
+  useLayoutEffect(() => {
+    const el = receiptElRef.current;
+    if (!receipt || !el) return;
+    el.getBoundingClientRect();
+    el.classList.add('in');
+  }, [receipt]);
+
+  const back = useCallback(() => {
+    if (receiptRef.current) {
+      closeReceipt();
+      return;
+    }
+    if (busy.current) {
+      queuedBack.current = true;
+      return;
+    }
+    const s = stackRef.current;
+    if (s.length <= 1) closeSheet();
+    else popTo(s.length - 2);
+  }, [closeSheet, closeReceipt, popTo]);
+
+  useLayoutEffect(() => {
+    backRef.current = back;
+  }, [back]);
+
+  useEffect(() => () => clearTimeout(receiptTimer.current), []);
+
+  const finishOrder = () => {
+    showToast(ar ? 'وصل طلبك للمطبخ، تابعه من البيجر في ملفك ☕' : 'Your order is in the kitchen; follow it on the pager in your profile ☕');
+    closeReceipt(() => {
+      const homeAt = stackRef.current.findIndex(r => r.name === 'home');
+      if (homeAt >= 0) popTo(homeAt);
+    });
+  };
+
+  // the phone's back button walks back through the pages, then closes the menu (intro and home are one level)
+  const levels = stack.filter(r => r.name !== 'intro').length || 1;
+  useBackLevels(closing ? 0 : levels + (receipt ? 1 : 0), back);
+
+  const enterHome = useCallback(() => {
+    const s = stackRef.current;
+    if (s[s.length - 1].name === 'intro') push({ name: 'home' }, 800, true);
+  }, [push]);
+
+  // no waiting on a tap: the menu opens straight into the list
+  useEffect(() => {
+    const id = window.setTimeout(enterHome, reduceMotion() ? 0 : INTRO_HOLD_MS);
+    return () => clearTimeout(id);
+  }, [enterHome]);
+
+  const openItem = useCallback((kind: Kind, index: number) => push({ name: 'details', kind, index }), [push]);
+
+  const changeTab = (k: Kind) => {
+    if (k === tab || busy.current) return;
+    setTab(k);
+    sfx.swap(k === 'coffee');
+    buzz(5, vibRef.current);
+  };
+
+  const toggleView = () => {
+    if (busy.current) return;
+    const next: View = view === 'wheel' ? 'list' : 'wheel';
+    setView(next);
+    storage.set(VIEW_KEY, next);
+    sfx.tap();
+    buzz(6, vibRef.current);
+  };
+
+  useEffect(() => {
+    if (closing) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        back();
+        return;
+      }
+      if (busy.current || receiptRef.current) return;
+      const top = stackRef.current[stackRef.current.length - 1];
+      const wheel = wheels.current.get(top.key);
+      if (wheel && (e.key === 'ArrowDown' || e.key === 'ArrowRight')) {
+        e.preventDefault();
+        wheel.step(1);
+      } else if (wheel && (e.key === 'ArrowUp' || e.key === 'ArrowLeft')) {
+        e.preventDefault();
+        wheel.step(-1);
+      } else if (top.name === 'home' && wheel && e.key === 'Enter') {
+        e.preventDefault();
+        openItem(tabRef.current, wheel.index);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [closing, back, openItem]);
+
+  const registerWheel = (key: number) => (w: PagedWheel | null) => {
+    if (w) wheels.current.set(key, w);
+    else wheels.current.delete(key);
+  };
+
+  const words = {
+    milk: (id: string) => L(MILKS.find(m => m.id === id)),
+    ing: (id: string) => { const i = server.menu?.ingredients.find(x => x.id === id); return i ? (ar ? i.ar : i.en) : id; },
+    allergen: (id: string) => L(ALLERGENS.find(a => a.id === id))
+  };
+  const cartView = viewCart(server.cart, server.menu, ar, profile.allergies, words);
+  const taxRate = server.config?.settings.taxRate ?? 0;
+  const tax = Math.round(cartView.subtotal * taxRate * 10) / 1000;
+
+  /** Sends the cart: only a signed-in guest orders, so the order, the stamp and the pager are theirs. */
+  const checkout = async () => {
+    if (sending) return;
+    if (!signedIn) {
+      showToast(ar ? 'سجّل برقم جوالك لإتمام الطلب، سلتك محفوظة' : 'Sign in with your phone to order; your cart is kept');
+      openSheet('login', { from: 'menu' });
+      return;
+    }
+    setSending(true);
+    try {
+      // not at the table (yet, or any more): confirm that first, and only then send
+      if (server.presence !== 'ok') {
+        const p = await server.join();
+        if (p !== 'ok') { showToast(tr(`pres_${p}`)); return; }
+      }
+      openReceipt(await server.placeOrder({ takeaway, reward: useReward && (server.card?.rewards ?? 0) > 0 }));
+      // the pager can ring even when the app is in the background
+      try { if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission(); } catch { /* not offered */ }
+    } catch (e) {
+      const err = e instanceof ApiError ? e : null;
+      showToast(err?.status === 409 && err.body.error === 'sold out'
+        ? (ar ? 'صنف في سلتك خلص للتو' : 'Something in your cart just ran out')
+        : err?.status === 409 ? (ar ? 'المقهى لا يستقبل طلبات الآن' : 'The café is not taking orders right now')
+        : err?.status === 403 && err.body.error === 'scan table' ? tr('pres_ended')
+        : err?.status === 403 && err.body.error === 'blocked' ? tr('pres_blocked')
+        : err?.status === 429 && err.body.error === 'unpaid orders' ? tr('unpaidMax')
+        : (ar ? 'تعذّر الإرسال، حاول مرة أخرى' : 'Could not send, try again'));
+    } finally {
+      setSending(false);
+    }
+  };
+
+  /* the bag: from a drink or a sweet straight to the order, from the order to sending it */
+  const handleBag = () => {
+    if (busy.current) return;
+    const top = stackRef.current[stackRef.current.length - 1];
+    if (top.name === 'details') push({ name: 'checkout', coffee: top.kind === 'coffee' ? top.index : null, treat: top.kind === 'treat' ? top.index : null });
+    else if (top.name === 'treats') push({ name: 'checkout', coffee: top.coffee, treat: null });
+    else if (top.name === 'checkout') void checkout();
+    else push({ name: 'checkout', coffee: null, treat: null });
+  };
+
+  const renderPage = (r: Route) => {
+    if (!stage) return null;
+    switch (r.name) {
+      case 'intro':
+        return <IntroPage stage={stage} onEnter={enterHome} />;
+      case 'home':
+        return (
+          <HomePage
+            stage={stage}
+            ar={ar}
+            tab={tab}
+            view={view}
+            getStart={k => wheelAt.current[k]}
+            onTab={changeTab}
+            onIndex={i => { wheelAt.current[tabRef.current] = i; }}
+            onOpen={openItem}
+            register={registerWheel(r.key)}
+          />
+        );
+      case 'details':
+        return (
+          <DetailsPage
+            stage={stage}
+            ar={ar}
+            kind={r.kind}
+            index={r.index}
+            allergies={signedIn ? profile.allergies : []}
+            milk0={profile.milk || 'whole'}
+            ingName={words.ing}
+            allergenName={words.allergen}
+            milks={MILKS.map(m => ({ id: m.id, label: L(m) }))}
+            onSize={sz => sizes.current.set(r.key, sz)}
+            onAdd={choice => {
+              const item = (r.kind === 'coffee' ? COFFEE_ITEMS : TREAT_ITEMS)[r.index].item;
+              server.setCart(c => addLine(c, item, choice));
+              if (r.kind === 'coffee' && TREAT_ITEMS.length) push({ name: 'treats', coffee: r.index });
+              else push({ name: 'checkout', coffee: r.kind === 'coffee' ? r.index : null, treat: r.kind === 'treat' ? r.index : null });
+            }}
+          />
+        );
+      case 'treats':
+        return (
+          <TreatsPage
+            stage={stage}
+            ar={ar}
+            coffee={r.coffee}
+            register={registerWheel(r.key)}
+            onPick={treat => { server.setCart(c => addLine(c, TREAT_ITEMS[treat].item, {})); push({ name: 'checkout', coffee: r.coffee, treat }); }}
+            onSkip={() => push({ name: 'checkout', coffee: r.coffee, treat: null })}
+          />
+        );
+      case 'checkout':
+        return (
+          <CheckoutPage
+            stage={stage}
+            ar={ar}
+            coffee={r.coffee}
+            treat={r.treat}
+            lines={cartView.lines}
+            total={Math.round((cartView.subtotal + tax) * 1000) / 1000}
+            tax={tax}
+            table={tableNumber}
+            takeaway={takeaway}
+            onTakeaway={setTakeaway}
+            onQty={(i, d) => server.setCart(() => bumpLine(cartView.valid, i, d))}
+            busy={sending}
+            reward={useReward}
+            onReward={(server.card?.rewards ?? 0) > 0 ? setUseReward : undefined}
+            onCheckout={() => { void checkout(); }}
+          />
+        );
+    }
+  };
+
+  const topName = stack[stack.length - 1].name;
+  const onHome = topName === 'home' || topName === 'intro';
+  const rc = receipt;
+  const rcOrder = rc?.order;
+  const rcTax = rcOrder ? Math.round((rcOrder.total - rcOrder.subtotal + (rcOrder.discount ?? 0)) * 1000) / 1000 : 0;
+
+  if (!ready) {
+    return (
+      <div className="cm-app cm-empty" ref={appRef} dir={ar ? 'rtl' : 'ltr'}>
+        <p>{server.menu ? (ar ? 'لا يوجد ما يُعرض في المنيو الآن.' : 'There is nothing on the menu right now.') : (ar ? 'جارٍ تحميل المنيو…' : 'Loading the menu…')}</p>
+        <button className="cm-btn" type="button" onClick={closeSheet}>{ar ? 'إغلاق' : 'Close'}</button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="cm-app" ref={appRef} dir="ltr" lang={ar ? 'ar' : 'en'}>
+      <header className="cm-bar">
+        <button className="cm-ib" type="button" onClick={back} aria-label={ar ? 'رجوع' : 'Back'}>
+          <IconChevronLeft />
+        </button>
+        <div className="cm-bar-end">
+          <button
+            className={`cm-ib cm-view-btn${onHome ? '' : ' off'}`}
+            type="button"
+            onClick={toggleView}
+            tabIndex={onHome ? 0 : -1}
+            aria-hidden={!onHome}
+            aria-label={view === 'wheel' ? (ar ? 'عرض كقائمة' : 'Show as a list') : (ar ? 'عرض العجلة' : 'Show the wheel')}
+          >
+            <span key={view} className="cm-view-ico">{view === 'wheel' ? <IconList /> : <IconLayers />}</span>
+          </button>
+          <button className="cm-lang" type="button" lang={ar ? 'en' : 'ar'} onClick={() => setAr(v => !v)}>
+            {ar ? 'EN' : 'ع'}
+          </button>
+          <button className="cm-ib" type="button" onClick={handleBag} aria-label={ar ? 'السلة' : 'Bag'}>
+            <IconBag />
+          </button>
+          <button className="cm-ib" type="button" onClick={closeSheet} aria-label={ar ? 'إغلاق المنيو' : 'Close menu'}>
+            <IconX />
+          </button>
+        </div>
+      </header>
+
+      <div className="cm-stage" ref={stageRef}>
+        {stack.map((r, i) => (
+          <div
+            key={r.key}
+            className={`cm-page${i === stack.length - 1 ? ' top' : ''}`}
+            ref={el => {
+              if (el) pages.current.set(r.key, el);
+              else pages.current.delete(r.key);
+            }}
+          >
+            {renderPage(r)}
+          </div>
+        ))}
+        <div className="cm-flights" ref={flightsRef} aria-hidden="true" />
+      </div>
+
+      {rc && (
+        <div className="cm-rc" ref={receiptElRef} role="dialog" aria-modal="true" aria-label={ar ? 'الفاتورة' : 'Receipt'}>
+          <div className="cm-rc-barrier" />
+          <div className="cm-rc-screen">
+            <div className="cm-rc-inner">
+              <div className="cm-rc-head">
+                <span>{ar ? 'الفاتورة' : 'Receipt'}</span>
+                <button className="cm-ib cm-ib-light" type="button" onClick={() => closeReceipt()} aria-label={ar ? 'إغلاق' : 'Close'}>
+                  <IconClose />
+                </button>
+              </div>
+              <div className="cm-rc-card">
+                <div className="cm-rc-ok"><IconCheckCircle /></div>
+                <h2 className="cm-rc-title">{ar ? 'وصل طلبك!' : 'Order sent!'}</h2>
+                <p className="cm-rc-sub">{ar ? 'شكراً لطلبك' : 'Thank you for your purchase'}</p>
+                <hr />
+                <h3 className="cm-rc-h">{ar ? `طلب رقم ${rcOrder?.no ?? ''}` : `Order #${rcOrder?.no ?? ''}`}</h3>
+                {rcOrder?.lines.map((l, i) => (
+                  <div key={i} className="cm-rc-item">
+                    <span dir="auto">{itemLabel(server.menu, l.id, ar)}{l.qty > 1 ? ` ×${l.qty}` : ''}{l.size && l.size !== 'M' ? ` (${l.size})` : ''}</span>
+                    <b>{euro(l.price * l.qty)}</b>
+                  </div>
+                ))}
+                <hr />
+                <div className="cm-rc-row"><span>{ar ? 'المجموع الفرعي' : 'Subtotal'}</span><b>{euro(rcOrder?.subtotal ?? 0)}</b></div>
+                {rcOrder?.discount ? <div className="cm-rc-row"><span>{ar ? 'مكافأة الولاء' : 'Loyalty reward'}</span><b>−{euro(rcOrder.discount)}</b></div> : null}
+                {rcTax > 0 && <div className="cm-rc-row"><span>{ar ? 'الضريبة' : 'Tax'}</span><b>{euro(rcTax)}</b></div>}
+                <hr />
+                <div className="cm-rc-row cm-rc-total"><span>{ar ? 'الإجمالي' : 'Total'}</span><b>{euro(rcOrder?.total ?? 0)}</b></div>
+                <p className="cm-rc-sub">{rcOrder?.paid ? '' : rcOrder?.table === 'counter' ? (ar ? 'الدفع عند الكاشير' : 'Pay at the till') : (ar ? `النادل سيأتي إلى طاولتك ${rcOrder?.table} ليحصّل الدفع` : `The waiter will come to your table ${rcOrder?.table} to collect payment`)}</p>
+                <div className="cm-grow" />
+                <p className="cm-rc-date">{ar ? 'التاريخ' : 'Date'}: {rc.date}</p>
+                <button className="cm-btn cm-rc-done" type="button" onClick={finishOrder}>{ar ? 'تم' : 'Done'}</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

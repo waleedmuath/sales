@@ -1,0 +1,9 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["oxc"],
+  "env": { "browser": true, "es2022": true },
+  "rules": {
+    "no-undef": "error",
+    "no-unused-vars": ["warn", { "caughtErrors": "none" }]
+  }
+}

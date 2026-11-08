@@ -1,0 +1,215 @@
+import { COUNTER, isTableId, timeId } from '../../../Shared/ids.ts'
+import { FEEDBACK_TAG_IDS } from '../../../Shared/feedback.ts'
+import { loyaltyOf } from '../../../Shared/customers/logic.ts'
+import { isOpen } from '../../../Shared/orders/types.ts'
+import { GUEST_CALL_KINDS, type CallKind } from '../../../Shared/tables/types.ts'
+import type { Env } from '../env.ts'
+import { optionalCustomer, requireCustomer } from '../lib/auth.ts'
+import { all, batch, first, stmt } from '../lib/db.ts'
+import { fail, json, list, num, readJson, text, versioned, type Router } from '../lib/http.ts'
+import { ipOf, limit } from '../lib/rate.ts'
+import { getSettings } from '../lib/settings.ts'
+import { smsReady } from '../messaging/sms.ts'
+import { bump, emit, getBranch, listBranches, publicBranch, tablesOf } from '../store/branch.ts'
+import { getCustomer, parseProfile, updateCustomer } from '../store/customers.ts'
+import { menuFor } from '../store/menu.ts'
+import { cancelOrder, createOrder, etaMinutes, memberOrders, orderRow, setOrderStatus, toOrder } from '../store/orders.ts'
+import { joinTable, MAX_UNPAID, requireTableSession, unpaidOf } from '../store/presence.ts'
+import { walletLinks, walletReady } from '../wallet/index.ts'
+
+/* What the guest's app (Client) asks for: the menu, their account, their orders, the table, the table session. */
+
+
+export function guestRoutes(r: Router<Env>) {
+  r.get('/api/health', () => json({ ok: true, ts: Date.now() }))
+
+  /** Everything the guest's app needs to start: the branch it was opened at, the others, and the chain's settings. */
+  r.get('/api/public/config', async c => {
+    const branches = await listBranches(c.env)
+    const want = c.url.searchParams.get('b')
+    const branch = branches.find(b => b.id === want) ?? branches[0] ?? null
+    const s = await getSettings(c.env)
+    return json({
+      branch: branch ? publicBranch(branch) : null,
+      branches: branches.map(publicBranch),
+      tables: branch ? await tablesOf(c.env, branch.id) : [],
+      settings: { currency: s.currency, taxRate: s.taxRate, openHour: s.openHour, closeHour: s.closeHour, tz: s.tz },
+      // the guest's phone is asked for its position only when the branch has one and the owner wants the check
+      presence: { locate: !!branch && branch.lat !== null && branch.lng !== null && s.presenceRadius > 0, radius: s.presenceRadius, minutes: s.tableSessionMinutes },
+      sms: smsReady(c.env),
+      wallet: walletReady(c.env)
+    })
+  })
+
+  r.get('/api/menu', async c => {
+    const b = c.url.searchParams.get('b')
+    const menu = await menuFor(c.env, b)
+    return versioned(c.req, `${menu.rev}-${hash(menu.soldOut.join(','))}`, () => menu)
+  })
+
+  /** A guest opened the app from a table's sticker. Counted for the owner (visits per table). */
+  r.post('/api/scan', async c => {
+    const body = await readJson(c.req)
+    const branch = await getBranch(c.env, text(body.b, 40))
+    const table = isTableId(body.t) ? (body.t as string) : null
+    await limit(c.env, `scan:${ipOf(c.env, c.req)}`, 30, 60 * 60_000)
+    const member = await optionalCustomer(c)
+    await batch(c.env, [
+      stmt(c.env, 'INSERT INTO scans (id, branch_id, table_id, member_id, ts) VALUES (?, ?, ?, ?, ?)', timeId('sc'), branch.id, table, member, Date.now()),
+      emit(c.env, branch.id, 'scan', { table })
+    ])
+    return json({ ok: true })
+  })
+
+  /** An anonymous note from the table: no name, no account. */
+  r.post('/api/feedback', async c => {
+    const body = await readJson(c.req)
+    const branch = await getBranch(c.env, text(body.b, 40))
+    const rating = num(body.rating, 1, 5)
+    if (rating === null) fail(400, 'rating 1 to 5')
+    await limit(c.env, `fb:${ipOf(c.env, c.req)}`, 5, 60 * 60_000)
+    const table = isTableId(body.t) ? (body.t as string) : null
+    await batch(c.env, [
+      stmt(c.env, 'INSERT INTO feedback (id, branch_id, table_id, ts, rating, tags, text) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        timeId('fb'), branch.id, table, Date.now(), Math.round(rating!), JSON.stringify(list(body.tags, FEEDBACK_TAG_IDS)), text(body.text, 600) || null),
+      emit(c.env, branch.id, 'feedback', { table, rating })
+    ])
+    return json({ ok: true })
+  })
+
+  /**
+   * The guest is at a table (they scanned its sticker): this opens their table session, after the
+   * checks in store/presence.ts. Without a session they can neither order nor call the waiter.
+   */
+  r.post('/api/table/join', async c => {
+    const member = await requireCustomer(c)
+    const body = await readJson(c.req)
+    const branch = await getBranch(c.env, text(body.b, 40))
+    const table = text(body.t, 16) || COUNTER
+    if (table !== COUNTER && !isTableId(table)) fail(400, 'unknown table')
+    await limit(c.env, `join:${member}`, 30, 10 * 60_000)
+    const lat = num(body.lat, -90, 90)
+    const lng = num(body.lng, -180, 180)
+    const pos = lat !== null && lng !== null ? { lat, lng, accuracy: num(body.acc, 0, 100000) ?? undefined } : null
+    const { expires } = await joinTable(c.env, member, branch.id, table, pos)
+    return json({ ok: true, expires })
+  })
+
+  /** The table's quick buttons: the waiter, the bill, water, cutlery. The waiter's screen shows them with the table number. */
+  r.post('/api/table/request', async c => {
+    const member = await requireCustomer(c)
+    const body = await readJson(c.req)
+    const branch = await getBranch(c.env, text(body.b, 40))
+    const table = text(body.t, 16)
+    const kind = (GUEST_CALL_KINDS as readonly string[]).includes(String(body.kind)) ? (body.kind as CallKind) : fail(400, 'bad request kind')
+    if (!(await first(c.env, 'SELECT 1 FROM branch_tables WHERE branch_id = ? AND id = ?', branch.id, table))) fail(400, 'unknown table')
+    await requireTableSession(c.env, member, branch.id, table)
+    await limit(c.env, `call:${branch.id}:${table}:${member}`, 8, 10 * 60_000)
+    const now = Date.now()
+    const already = await first(c.env, 'SELECT 1 FROM table_calls WHERE branch_id = ? AND table_id = ? AND kind = ?', branch.id, table, kind)
+    if (!already) {
+      await batch(c.env, [
+        stmt(c.env, 'INSERT INTO table_calls (branch_id, table_id, kind, ts, member_id) VALUES (?, ?, ?, ?, ?)', branch.id, table, kind, now, member),
+        emit(c.env, branch.id, 'table.call', { table, kind }),
+        bump(c.env, branch.id)
+      ])
+    }
+    return json({ ok: true, already: !!already })
+  })
+
+  /* ---------- the signed-in guest ---------- */
+
+  r.get('/api/me', async c => {
+    const id = await requireCustomer(c)
+    const customer = await getCustomer(c.env, id)
+    return json({ customer, card: loyaltyOf(customer), wallet: await walletLinks(c.env, id) })
+  })
+
+  r.put('/api/me', async c => {
+    const id = await requireCustomer(c)
+    const customer = await updateCustomer(c.env, id, parseProfile(await readJson(c.req)))
+    return json({ customer, card: loyaltyOf(customer) })
+  })
+
+  r.get('/api/me/orders', async c => {
+    const id = await requireCustomer(c)
+    return json({ orders: await memberOrders(c.env, id, 40) })
+  })
+
+  /** The guest's open orders with how long they will take, and a finished one still waiting for a rating. */
+  r.get('/api/me/orders/active', async c => {
+    const id = await requireCustomer(c)
+    const recent = (await memberOrders(c.env, id, 10)).filter(o => o.ts > Date.now() - 12 * 3_600_000)
+    const open = recent.filter(isOpen)
+    const withEta = await Promise.all(open.map(async o => ({ ...o, eta: await etaMinutes(c.env, o) })))
+    const doneIds = recent.filter(o => !o.cancelled && o.status === 'done').map(o => o.id)
+    const reviewed = doneIds.length ? new Set((await all<{ order_id: string }>(c.env, `SELECT order_id FROM reviews WHERE order_id IN (SELECT value FROM json_each(?))`, JSON.stringify(doneIds))).map(r => r.order_id)) : new Set()
+    const toRate = recent.find(o => doneIds.includes(o.id) && !reviewed.has(o.id) && (o.doneTs ?? o.ts) > Date.now() - 3 * 3_600_000) ?? null
+    return json({ orders: withEta, toRate })
+  })
+
+  /**
+   * The guest orders from their table, or from the counter to take away. It needs a live table session
+   * (they are there), and an account that is not blocked and has not left orders unpaid. The order goes
+   * to the kitchen at once and to the waiter as "collect payment"; the guest pays the waiter at the table.
+   */
+  r.post('/api/me/orders', async c => {
+    const id = await requireCustomer(c)
+    const body = await readJson(c.req)
+    const branch = await getBranch(c.env, text(body.b, 40))
+    const member = await getCustomer(c.env, id)
+    if (member.blocked) fail(403, 'blocked')
+    const table = text(body.table, 16) || COUNTER
+    await requireTableSession(c.env, id, branch.id, table)
+    await limit(c.env, `order:${id}`, 10, 10 * 60_000)
+    if ((await unpaidOf(c.env, id)) >= MAX_UNPAID) fail(429, 'unpaid orders', { max: MAX_UNPAID })
+    const res = await createOrder(c.env, branch.id, { ...body, table, takeaway: table === COUNTER, pay: undefined }, 'guest', member)
+    return json({ ok: true, ...res })
+  })
+
+  /** The guest says they have their order. Only an order that is ready can be collected. */
+  r.post('/api/me/orders/:id/collected', async c => {
+    const member = await requireCustomer(c)
+    const row = await orderRow(c.env, c.params.id)
+    if (!row || row.member_id !== member) fail(404, 'unknown order')
+    if (row!.cancelled || (row!.status !== 'ready' && row!.status !== 'done')) fail(409, 'not ready')
+    return json({ ok: true, order: await setOrderStatus(c.env, row!.branch_id, row!.id, 'done') })
+  })
+
+  /** The guest changes their mind: only while nothing has been started and nothing paid. */
+  r.post('/api/me/orders/:id/cancel', async c => {
+    const member = await requireCustomer(c)
+    const row = await orderRow(c.env, c.params.id)
+    if (!row || row.member_id !== member) fail(404, 'unknown order')
+    if (row!.cancelled) return json({ ok: true, order: toOrder(row!) })
+    if (row!.status !== 'received' || row!.paid) fail(409, 'too late')
+    const order = await cancelOrder(c.env, row!.branch_id, row!.id)
+    return json({ ok: true, order })
+  })
+
+  /** A rating of one finished order, by its guest. */
+  r.post('/api/me/orders/:id/review', async c => {
+    const member = await requireCustomer(c)
+    const row = await orderRow(c.env, c.params.id)
+    if (!row || row.member_id !== member) fail(404, 'unknown order')
+    const body = await readJson(c.req)
+    const rating = num(body.rating, 1, 5)
+    if (rating === null) fail(400, 'rating 1 to 5')
+    if (row!.cancelled || row!.status !== 'done') fail(409, 'not finished')
+    const o = toOrder(row!)
+    await batch(c.env, [
+      stmt(c.env, 'INSERT INTO reviews (id, branch_id, order_id, member_id, table_id, ts, rating, tags, text) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT(order_id) DO UPDATE SET rating = excluded.rating, tags = excluded.tags, text = excluded.text, ts = excluded.ts',
+        timeId('rv'), o.branchId, o.id, member, o.table, Date.now(), Math.round(rating!), JSON.stringify(list(body.tags, FEEDBACK_TAG_IDS)), text(body.text, 600) || null),
+      emit(c.env, o.branchId, 'review', { table: o.table, rating, no: o.no })
+    ])
+    return json({ ok: true })
+  })
+}
+
+/** A short, stable fingerprint of a string, for version tags. */
+function hash(s: string): string {
+  let h = 2166136261
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619)
+  return (h >>> 0).toString(36)
+}
+

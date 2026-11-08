@@ -1,0 +1,672 @@
+/** [Arabic, English]. Arabic is the default; every key must have both. */
+export const D = {
+  // navigation
+  nav_overview: ['نظرة عامة', 'Overview'],
+  nav_orders: ['الطلبات', 'Orders'],
+  nav_inventory: ['المخزون', 'Inventory'],
+  nav_recipes: ['الوصفات والتكلفة', 'Recipes & costs'],
+  nav_purchases: ['المشتريات', 'Purchases'],
+  nav_reports: ['التقارير', 'Reports'],
+  nav_feedback: ['التقييمات والزوار', 'Feedback & visits'],
+  nav_settings: ['الإعدادات', 'Settings'],
+  navOverview: ['نظرة عامة', 'Overview'],
+  navReports: ['التقارير', 'Reports'],
+  navFeedback: ['التقييمات والزوار', 'Feedback & visits'],
+  navSettings: ['الإعدادات', 'Settings'],
+  ownerConsole: ['لوحة المالك', 'Owner console'],
+  mainNav: ['التنقل الرئيسي', 'Main navigation'],
+  menu: ['القائمة', 'Menu'],
+  close: ['إغلاق', 'Close'],
+
+  // shared words
+  orders: ['الطلبات', 'Orders'],
+  items: ['الأصناف', 'Items'],
+  item: ['الصنف', 'Item'],
+  qty: ['الكمية', 'Qty'],
+  cost: ['التكلفة', 'Cost'],
+  margin: ['الهامش', 'Margin'],
+  status: ['الحالة', 'Status'],
+  date: ['التاريخ', 'Date'],
+  cancel: ['إلغاء', 'Cancel'],
+  today: ['اليوم', 'Today'],
+  card: ['بطاقة', 'Card'],
+  cash: ['نقداً', 'Cash'],
+  counter: ['الكاونتر', 'Counter'],
+  tableN: ['طاولة {n}', 'Table {n}'],
+  ingredient: ['المادة', 'Ingredient'],
+  used: ['المستهلك', 'Used'],
+
+  // period filter
+  period: ['الفترة', 'Period'],
+  daily: ['يومي', 'Daily'],
+  weekly: ['أسبوعي', 'Weekly'],
+  monthly: ['شهري', 'Monthly'],
+  custom: ['مخصص', 'Custom'],
+  from: ['من', 'From'],
+  to: ['إلى', 'To'],
+  prevPeriod: ['الفترة السابقة', 'Previous period'],
+  nextPeriod: ['الفترة التالية', 'Next period'],
+  thisPeriod: ['هذه الفترة', 'This period'],
+  vsPrev: ['مقابل السابق', 'vs previous'],
+  noPrev: ['—', '—'],
+  noChange: ['بلا تغيير', 'No change'],
+
+  // overview
+  businessDay: ['يوم العمل', 'business day'],
+  revenueToday: ['مبيعات اليوم', 'Revenue today'],
+  last7days: ['آخر ٧ أيام', 'Last 7 days'],
+  avgTicket: ['متوسط الفاتورة', 'Average ticket'],
+  grossProfit: ['إجمالي الربح', 'Gross profit'],
+  marginPct: ['هامش {p}', '{p} margin'],
+  tableScans: ['مسح الطاولات (NFC)', 'Table scans (NFC)'],
+  salesByHour: ['المبيعات بالساعة', 'Sales by hour'],
+  todayVsLastWeek: ['اليوم مقابل نفس اليوم الأسبوع الماضي', 'Today vs same day last week'],
+  sameDayLastWeek: ['نفس اليوم الأسبوع الماضي', 'Same day last week'],
+  topToday: ['الأكثر مبيعاً اليوم', 'Top sellers today'],
+  noSales: ['لا مبيعات بعد', 'No sales yet'],
+  rightNow: ['الآن', 'Right now'],
+  quietNow: ['الساعة هادئة', 'Quiet hour'],
+  busyNow: ['الوضع نشط', 'Busy'],
+  closedNow: ['المقهى مغلق الآن', 'Closed right now'],
+  paceLine: ['الوتيرة الحالية {n} طلب/ساعة، والمعتاد لهذه الساعة {typ}.', 'Current pace is {n} orders/hour; usually {typ} at this hour.'],
+  nextPeak: ['الذروة القادمة {h} بمعدل {n} طلب', 'Next peak {h}, about {n} orders'],
+
+  // orders
+  milk_whole: ['كامل الدسم', 'Whole'],
+  milk_oat: ['شوفان', 'Oat'],
+  milk_almond: ['لوز', 'Almond'],
+  milk_lf: ['بدون لاكتوز', 'Lactose-free'],
+
+  // inventory
+  adjust: ['تعديل', 'Adjust'],
+
+  // recipes
+
+  // purchases
+  received: ['تم استلام الأمر #{n}', 'Order #{n} received'],
+  spendBySupplier: ['الإنفاق حسب المورد', 'Spend by supplier'],
+
+  // reports
+  reportsSub: ['مبيعات وتكلفة واستهلاك وهدر، لأي يوم أو أسبوع أو شهر.', 'Sales, cost, usage and waste for any day, week or month.'],
+  print: ['طباعة', 'Print'],
+  revenue: ['المبيعات', 'Revenue'],
+  cogs: ['تكلفة المبيعات', 'Cost of sales'],
+  purchases: ['المشتريات', 'Purchases'],
+  wasteCost: ['تكلفة الهدر', 'Waste cost'],
+  tabSales: ['المبيعات', 'Sales'],
+  tabItems: ['الأصناف', 'Items'],
+  salesTrend: ['اتجاه المبيعات', 'Sales trend'],
+  byHour: ['بالساعة', 'By hour'],
+  byDay: ['باليوم', 'By day'],
+  salesByCategory: ['المبيعات حسب الفئة', 'Sales by category'],
+  allItems: ['كل الأصناف', 'All items'],
+  resourceUse: ['استهلاك الموارد', 'Resource use'],
+  resourceUseHint: ['من الطلبات والهدر والمشتريات وفروق الجرد', 'From orders, waste, purchases and count differences'],
+  wasted: ['مهدور', 'Wasted'],
+  purchased: ['مشترى', 'Purchased'],
+  costOfUse: ['تكلفة الاستهلاك', 'Cost of use'],
+
+  // insights
+  lastNDays: ['آخر {n} يوماً', 'Last {n} days'],
+  busiestHour: ['أزحم ساعة', 'Busiest hour'],
+  quietestHour: ['أهدأ ساعة', 'Quietest hour'],
+  avgPerHour: ['بمعدل {n} طلب/ساعة', 'about {n} orders/hour'],
+  idleSlots: ['فترات خمول أسبوعياً', 'Idle slots per week'],
+  ofSlots: ['من أصل {n} فترة', 'of {n} slots'],
+  heatTitle: ['خريطة الازدحام (اليوم × الساعة)', 'Busy-ness map (day × hour)'],
+  markIdle: ['تمييز الخمول (أقل من {n}/ساعة)', 'Mark idle (under {n}/hour)'],
+  ordersPerHour: ['طلب/ساعة', 'orders/hour'],
+  nPerHour: ['{n} طلب/ساعة', '{n}/hour'],
+  heatNote: ['المتوسط لكل ساعة عبر الأسابيع المختارة. الخلايا بإطار أحمر هي ساعات الخمول.', 'Average per hour across the chosen weeks. Cells with a red outline are idle hours.'],
+  quietestSlots: ['أهدأ الفترات وما يمكن تجربته', 'Quietest slots and what to try'],
+  noIdle: ['لا توجد ساعات خمول عند الحد الحالي', 'No idle hours at the current threshold'],
+  tipLate: ['فكّر في الإغلاق أبكر أو تقليل الطاقم', 'Consider closing earlier or trimming the shift'],
+  tipAfternoon: ['عرض «هابي آور» على المشروبات الباردة', 'A happy-hour offer on cold drinks'],
+  tipLunch: ['كومبو مشروب + مخبوزات', 'A drink + bakery combo'],
+  tipLateOpen: ['افتح لاحقاً أو قلّل الطاقم صباحاً', 'Open later or run a lighter morning shift'],
+  tipMorning: ['عرض فطور (قهوة + كرواسون)', 'A breakfast offer (coffee + croissant)'],
+  tipGeneric: ['ترويج عرض عبر الـ NFC على الطاولات', 'Promote an offer through the NFC tables'],
+
+  // feedback
+  feedbackSub: ['ما يقوله الضيوف عبر صفحة الطاولة، وكم مرة تُمسح الملصقات.', 'What guests say on the table page, and how often the stickers are scanned.'],
+  avgRating: ['متوسط التقييم', 'Average rating'],
+  responses: ['عدد التقييمات', 'Responses'],
+  ratingSplit: ['توزيع التقييمات', 'Rating split'],
+  latestComments: ['آخر التعليقات', 'Latest comments'],
+  needsFollowUp: ['يحتاج متابعة', 'Needs follow-up'],
+  noComments: ['لا تعليقات في هذه الفترة', 'No comments in this period'],
+
+  // settings
+  appearance: ['المظهر', 'Appearance'],
+  language: ['اللغة', 'Language'],
+  theme: ['السمة', 'Theme'],
+  dark: ['داكن', 'Dark'],
+  light: ['فاتح', 'Light'],
+  business: ['المقهى', 'Business'],
+  currency: ['العملة', 'Currency'],
+  idleThreshold: ['حد الخمول (طلب/ساعة)', 'Idle threshold (orders/hour)'],
+  idleThresholdHint: ['الساعة التي يقل عدد طلباتها عن هذا الحد تُعدّ خاملة.', 'An hour with fewer orders than this counts as idle.'],
+  openHour: ['ساعة الافتتاح', 'Opening hour'],
+  closeHour: ['ساعة الإغلاق', 'Closing hour'],
+  insightsSub: ['متى يهدأ المقهى، وماذا يمكن تجربته في تلك الساعات.', 'When the café goes quiet, and what to try in those hours.'],
+  navInsights: ['ساعات الخمول', 'Idle hours'],
+  nav_insights: ['ساعات الخمول', 'Idle hours'],
+  clientLinkHint: ['تستقبل هذه اللوحة الطلبات من نظام التشغيل، وتقييمات الضيوف ومسح الـ NFC من تطبيق الضيف.', 'This dashboard receives orders from the daily operations system, and feedback and NFC scans from the guest app.'],
+  tabResources: ['الموارد والمشتريات', 'Resources & purchases'],
+  systemLink: ['الربط مع نظام التشغيل', 'System link'],
+  systemOffline: ['نظام التشغيل غير متصل', 'System offline'],
+  systemLinked: ['متصل بنظام التشغيل', 'Linked to the system'],
+  eventsReceived: ['أحداث مستلمة', 'Events received'],
+  lastEvent: ['آخر حدث', 'Last event'],
+  data: ['البيانات', 'Data'],
+  dataHint: ['البيانات الحالية تجريبية، وما تدخله هنا يُحفظ في هذا المتصفح فقط.', 'The data is a demo, and anything you enter is saved in this browser only.'],
+  backup: ['نسخة احتياطية', 'Backup'],
+  resetDemo: ['إعادة ضبط التجربة', 'Reset demo'],
+  confirmReset: ['تأكيد الحذف', 'Confirm reset'],
+  toastFeedback: ['تقييم جديد من ضيف', 'New guest feedback'],
+  toastReset: ['أُعيد ضبط البيانات التجريبية', 'Demo data reset'],
+
+  // branches: all the branches, their total and the comparison between them
+  nav_branches: ['الفروع', 'Branches'],
+  brSingleGroup: ['تحليل الطلبات', 'Order analysis'],
+  brTitle: ['الفروع', 'Branches'],
+  brSub: ['{n} فرع · {ok} منها يرد الآن', '{n} branches · {ok} reporting now'],
+  brAdd: ['إضافة فرع', 'Add a branch'],
+  brManage: ['إدارة الفروع', 'Manage branches'],
+  brNone: ['لم تُضف فروع بعد. أضف عنوان الفرع ومفتاح المالك.', 'No branches yet. Add a branch address and the owner key.'],
+  brPartial: ['الأرقام من {ok} من {n} فروع فقط. غير محسوب: {names}', 'Numbers cover {ok} of {n} branches only. Not counted: {names}'],
+  brLoading: ['جارٍ التحميل…', 'Loading…'],
+  brHistory: ['سجل {names} يبدأ في {d}، فأرقام هذه الفترة ناقصة', 'The history of {names} starts on {d}, so this period is incomplete'],
+  brHistory1: ['سجل هذا الفرع يبدأ في {d}، فأرقام هذه الفترة ناقصة', 'The history of this branch starts on {d}, so this period is incomplete'],
+  brNoNumbers: ['لا أرقام لهذه الفترة بعد', 'No numbers for this period yet'],
+  brStatus_loading: ['جارٍ الاتصال', 'Connecting'],
+  brStatus_ok: ['متصل', 'Online'],
+  brStatus_offline: ['لا يرد', 'Not answering'],
+  brStatus_denied: ['المفتاح غير مقبول', 'Key not accepted'],
+  brStatus_locked: ['محاولات خاطئة كثيرة، انتظر دقيقة', 'Too many wrong keys, wait a minute'],
+  brStatus_bad: ['الفرع رفض الفترة (طويلة جداً)', 'The branch refused the period (too long)'],
+  brMode_open: ['مفتوح', 'Open'],
+  brMode_rush: ['ازدحام', 'Rush'],
+  brMode_closing: ['آخر طلبات', 'Last orders'],
+  brMode_closed: ['مغلق', 'Closed'],
+
+  brTotals: ['إجمالي كل الفروع', 'All branches together'],
+  brBranchesCount: ['عبر {n} فرع', 'Across {n} branches'],
+  brRevenue: ['المبيعات', 'Revenue'],
+  brOrders: ['الطلبات', 'Orders'],
+  brAvgTicket: ['متوسط الفاتورة', 'Average ticket'],
+  brProfit: ['الربح بعد المكوّنات', 'Profit after ingredients'],
+  brMargin: ['الهامش', 'Margin'],
+  brMarginPct: ['هامش {p}', '{p} margin'],
+  brCoverage: ['ربح مقدَّر: مكوّنات {p} فقط من الطلبات متتبَّعة، ويُبنى الباقي على متوسطها', 'Estimated profit: ingredients are tracked for only {p} of orders and the rest is scaled from them'],
+  brCoverageNote: ['* ربح مقدَّر: الفرع لا يتتبّع مكوّنات كل طلباته، فيُقدَّر ربحه من المتتبَّع منها. ومن تتبّع أقل من 20% من طلباته لا يُحسب له ربح.', '* Estimated profit: the branch does not track ingredients for every order, so its profit is estimated from the tracked ones. With under 20% tracked there is no profit figure.'],
+  brWaste: ['الهدر', 'Waste'],
+  brWasteRate: ['الهدر من المبيعات', 'Waste of revenue'],
+  brLabor: ['ساعات العمل', 'Labour hours'],
+  brHourUnit: ['ساعة', 'h'],
+  brPerLabor: ['مبيعات ساعة العمل', 'Revenue per labour hour'],
+  brPerLaborLine: ['{v} لكل ساعة عمل', '{v} per labour hour'],
+  brVisitors: ['الداخلون (كاميرا)', 'Visitors (camera)'],
+  brConversion: ['نسبة الشراء', 'Purchase rate'],
+  brNoCameras: ['لا عدّ من الكاميرات', 'No camera counts'],
+  brMembers: ['أعضاء الولاء', 'Loyalty members'],
+  brCancelled: ['{n} طلب ملغى', '{n} cancelled'],
+  brStock: ['تنبيهات المخزون', 'Stock alerts'],
+  brStockLine: ['منها {n} نفدت', '{n} of them out'],
+  brStockAlerts: ['مخزون: {n}', 'Stock: {n}'],
+  brEach: ['كل فرع', 'Each branch'],
+  brOpenOrders: ['طلبات مفتوحة', 'Open orders'],
+  brOnShift: ['على الوردية', 'On shift'],
+  brLastSeen: ['آخر رد قبل {m} د', 'Last answered {m} min ago'],
+
+  brCompare: ['المقارنة بين الفروع', 'Comparing branches'],
+  brRanking: ['الترتيب', 'Ranking'],
+  brLowerBetter: ['الأقل أفضل هنا.', 'Lower is better here.'],
+  brShare: ['حصة كل فرع من المبيعات', 'Share of revenue by branch'],
+  brDaily: ['المبيعات اليومية لكل فرع', 'Daily revenue by branch'],
+  brTable: ['الفروع جنباً إلى جنب', 'Branches side by side'],
+  brBranch: ['الفرع', 'Branch'],
+  brBest: ['الأفضل', 'Best'],
+  brWorst: ['الأضعف', 'Weakest'],
+  brTableNote: ['في كل عمود (يظهر الأضعف عند ثلاثة فروع فأكثر).', 'in each column (the weakest shows from three branches).'],
+
+  brBack: ['كل الفروع', 'All branches'],
+  brUnknown: ['هذا الفرع غير موجود في القائمة', 'This branch is not in the list'],
+  brStaleNote: ['الفرع لا يرد الآن. هذه آخر أرقامه (قبل {m} د) ولا تدخل في الإجمالي.', 'The branch is not answering. These are its last numbers ({m} min ago) and are left out of totals.'],
+  brDaily1: ['المبيعات اليومية', 'Daily revenue'],
+  brLiveNow: ['الآن في الفرع', 'In the branch now'],
+  brOldestWait: ['أطول طلب مفتوح', 'Longest open order'],
+  brMin: ['{n} د', '{n} min'],
+  brSoldOut: ['أصناف «خلص»', 'Items sold out'],
+  brStockValue: ['قيمة المخزون', 'Stock value'],
+  brCameras: ['كاميرات متصلة', 'Cameras online'],
+  brTopItems: ['الأكثر مبيعاً', 'Top sellers'],
+  brByHour: ['المبيعات بحسب الساعة', 'Revenue by hour'],
+  brPay: ['طريقة الدفع', 'How guests paid'],
+  brStockAlertsTitle: ['مخزون ينفد', 'Stock running out'],
+  brStockOk: ['لا مادة نفدت أو قاربت', 'Nothing is out or running low'],
+  brMinLevel: ['الحد الأدنى {v}', 'Minimum {v}'],
+  brOut: ['نفد', 'Out'],
+  brStanding: ['ترتيب هذا الفرع بين الفروع', 'Where this branch stands'],
+  brMetric: ['المقياس', 'Metric'],
+  brChainAvg: ['كل الفروع', 'All branches'],
+  brRank: ['الترتيب', 'Rank'],
+  brRankOf: ['{r} من {n}', '{r} of {n}'],
+
+  brUrl: ['عنوان الفرع', 'Branch address'],
+  brUrlHint: ['مثل http://192.168.1.20:5175 . اتركه فارغاً لنظام التشغيل على هذا الجهاز.', 'Like http://192.168.1.20:5175 . Leave empty for the system on this device.'],
+  brKey: ['مفتاح المالك', 'Owner key'],
+  brKeyHint: ['قيمة MAROUF_ADMIN_KEY في ذلك الفرع.', 'The MAROUF_ADMIN_KEY value set in that branch.'],
+  brNameOpt: ['اسم للعرض (اختياري، يأخذه من الفرع)', 'Display name (optional; taken from the branch)'],
+  brTestAdd: ['اختبار الاتصال وإضافة', 'Test connection and add'],
+  brTesting: ['جارٍ الاختبار…', 'Testing…'],
+  brDup: ['هذا الفرع مضاف أصلاً', 'This branch is already added'],
+  brMixed: ['هذه اللوحة على https وعنوان الفرع http: يمنع المتصفح الاتصال. استخدم عنوان https للفرع.', 'This console is on https and the branch address is http: the browser blocks it. Use an https address for the branch.'],
+  brNoKey: ['اكتب مفتاح المالك', 'Enter the owner key'],
+  brRemove: ['حذف', 'Remove'],
+  brThisDevice: ['نظام هذا الجهاز', 'The system on this device'],
+  brKeyNote: ['العناوين والمفاتيح تُحفظ في هذا المتصفح فقط. من يفتح هذا المتصفح يرى أرقام الفروع.', 'Addresses and keys are saved in this browser only. Anyone who opens this browser can see the branches numbers.'],
+  // the Backend's pages: sign-in, branch setup, menu, customers, messages, services
+
+  account: ['الحساب', 'Account'],
+
+  addCategory: ['إضافة فئة', 'Add a category'],
+
+  addIngredient: ['إضافة مكوّن', 'Add an ingredient'],
+
+  addIngredientsFirst: ['أضف المكونات أولاً (تبويب المكونات).', 'Add the ingredients first (Ingredients tab).'],
+
+  addItem: ['إضافة صنف', 'Add an item'],
+
+  addRecipeLine: ['إضافة مكوّن للوصفة', 'Add a recipe line'],
+
+  addSizes: ['إضافة أحجام', 'Add sizes'],
+
+  addStation: ['إضافة قسم', 'Add a station'],
+
+  allBranches: ['كل الفروع', 'All branches'],
+
+  allergies: ['الحساسية', 'Allergies'],
+
+
+  brAddMember: ['إضافة موظف', 'Add member'],
+
+  brAddTable: ['إضافة طاولة', 'Add a table'],
+
+  brAddress: ['العنوان', 'Address'],
+
+  brCallButtons: ['أزرار النداء على الطاولات', 'Table call buttons'],
+
+  brCallHint: ['كل زر يفتح هذا الرابط برقم طاولته. الرابط يحمل مفتاح الفرع السري: لا تنشره.', 'Each button opens this link with its table number. The link carries the branch\'s secret key: keep it private.'],
+
+  brCamera: ['كاميرا', 'Camera'],
+
+  brCodeReady: ['رمز الربط جاهز', 'Pairing code ready'],
+
+  brCreate: ['إنشاء الفرع', 'Create the branch'],
+
+  brDanger: ['حذف الفرع', 'Delete the branch'],
+
+  brDelete: ['احذف', 'Delete'],
+
+  brDeleteHint: ['اكتب معرّف الفرع ({id}) للتأكيد.', 'Type the branch id ({id}) to confirm.'],
+
+  brDeleteWarn: ['يُحذف الفرع وطاولاته وفريقه وأجهزته. الطلبات تبقى في التقارير.', 'The branch, its tables, team and devices are removed. Its orders stay in the reports.'],
+
+  brDeleted: ['حُذف الفرع', 'Branch deleted'],
+
+  brDetails: ['بيانات الفرع', 'Branch details'],
+
+  brDevices: ['الأجهزة', 'Devices'],
+
+  brDevicesHint: ['كل شاشة (كاشير، مطبخ، نادل، عرض) وكل كاميرا تُربط بالفرع برمز من هنا، يُدخل مرة واحدة على الجهاز.', 'Every screen (till, kitchen, waiter, display) and camera joins the branch with a code from here, typed once on the device.'],
+
+  brId: ['معرّف الفرع', 'Branch id'],
+
+  brIdHint: ['حروف إنجليزية صغيرة وأرقام، مثل khalda. يظهر في روابط ملصقات NFC ولا يتغير.', 'Lower-case letters and digits, e.g. khalda. It is in the NFC stickers\' links and does not change.'],
+
+  brLat: ['خط العرض', 'Latitude'],
+
+  brLng: ['خط الطول', 'Longitude'],
+
+  brLocHint: ['الموقع يجعل بطاقة الولاء في المحفظة تظهر على شاشة القفل قرب الفرع. انسخه من خرائط جوجل.', 'The location makes the wallet card show on the lock screen near the branch. Copy it from Google Maps.'],
+
+  brMemberName: ['الاسم', 'Name'],
+
+  brNameAr: ['الاسم بالعربية', 'Name in Arabic'],
+
+  brNameEn: ['الاسم بالإنجليزية', 'Name in English'],
+
+  brNeedManager: ['لا يوجد مشرف: صفحات الإدارة في Staff تحتاج مشرفاً واحداً على الأقل.', 'No manager yet: Staff\'s management pages need at least one.'],
+
+  brNotFound: ['الفرع غير موجود', 'No such branch'],
+
+  brPairCamera: ['رمز لكاميرا', 'Code for a camera'],
+
+  brPairScreen: ['رمز لشاشة', 'Code for a screen'],
+
+  brPhone: ['هاتف الفرع', 'Branch phone'],
+
+  brPin: ['الرمز السري (4 إلى 6 أرقام)', 'PIN (4 to 6 digits)'],
+
+  brRole: ['الدور', 'Role'],
+
+  brScreen: ['شاشة', 'Screen'],
+
+  brSeats: ['المقاعد', 'Seats'],
+
+  brSetup: ['إعداد الفرع', 'Branch setup'],
+
+  brTables: ['الطاولات', 'Tables'],
+
+  brTablesHint: ['رقم كل طاولة هو ما على ملصق NFC أو رمز QR. الملصق يفتح هذا الرابط برقم الطاولة:', 'Each table\'s number is the one on its NFC sticker or QR code. The sticker opens this link with the number:'],
+
+  brTeam: ['الفريق', 'Team'],
+
+  brTeamHint: ['مشرف الفرع يضيف الباقي ويعدّلهم من Staff ← الفريق.', 'The branch manager adds and edits the rest from Staff → Team.'],
+
+  brUnpair: ['فك الربط', 'Unpair'],
+
+  brWifi: ['اسم شبكة الواي فاي', 'Wi-Fi name'],
+
+  brWifiPass: ['كلمة سر الواي فاي', 'Wi-Fi password'],
+
+  brBadId: ['المعرّف حروف إنجليزية صغيرة وأرقام وشرطة فقط', 'The id is lower-case letters, digits and dashes only'],
+
+  brIdTaken: ['هذا المعرّف مستخدم', 'That id is taken'],
+
+  brNeedName: ['اكتب اسم الفرع', 'Name the branch'],
+
+  brCodeScreen: ['رمز شاشة: افتح /staff/ على الجهاز وأدخله خلال 15 دقيقة', 'Screen code: open /staff/ on the device and type it within 15 minutes'],
+
+  brCodeCamera: ['رمز كاميرا: افتح /vision/ على جهاز الكاميرا وأدخله خلال 15 دقيقة', 'Camera code: open /vision/ on the camera\'s device and type it within 15 minutes'],
+
+  calories: ['الطاقة', 'Energy'],
+
+  canRemove: ['يمكن إزالته', 'Can be left out'],
+
+  catKind: ['النوع', 'Kind'],
+
+  chSms: ['رسالة نصية (لمن وافق)', 'SMS (to those who agreed)'],
+
+  chWallet: ['بطاقة المحفظة', 'Wallet card'],
+
+  chainGroup: ['لكل الفروع', 'For every branch'],
+
+  cmpCooldown: ['لا يتكرر للضيف قبل (يوم)', 'Not again to the same guest for (days)'],
+
+  cmpDays: ['غاب أكثر من (يوم)', 'Away longer than (days)'],
+
+  cmpHint: ['تعمل كل صباح الساعة 10 بتوقيت الفروع.', 'They run every morning at 10:00, the branches\' time.'],
+
+  cmpItem: ['الصنف', 'Item'],
+
+  cmpKind: ['النوع', 'Kind'],
+
+  cmpKind_favorite: ['يحب صنفاً', 'Loves an item'],
+
+  cmpKind_inactive: ['غاب عنا', 'Has been away'],
+
+  cmpKind_nearby: ['قريب من الفرع', 'Near a branch'],
+
+  cmpAbout_inactive: ['رسالة لمن لم يطلب منذ المدة المحددة.', 'A message to guests who have not ordered for the set time.'],
+
+  cmpAbout_favorite: ['عرض لمن طلب الصنف عدداً من المرات في آخر 90 يوماً.', 'An offer to guests who ordered the item a number of times in the last 90 days.'],
+
+  cmpAbout_nearby: ['ما تقوله بطاقة المحفظة على شاشة القفل حين يقترب الضيف من الفرع.', 'What the wallet card says on the lock screen when the guest is near a branch.'],
+
+  cmpMsgAr: ['الرسالة بالعربية', 'Message in Arabic'],
+
+  cmpMsgEn: ['الرسالة بالإنجليزية', 'Message in English'],
+
+  cmpName: ['الاسم (عنوان الإشعار)', 'Name (the notification\'s title)'],
+
+  cmpNew: ['حملة جديدة', 'New campaign'],
+
+  cmpSave: ['حفظ الحملة', 'Save the campaign'],
+
+  cmpSent: ['أُرسلت {n}', '{n} sent'],
+
+  cmpTimes: ['مرات على الأقل', 'At least this many times'],
+
+  cmpTitle: ['الحملات التلقائية', 'Automatic campaigns'],
+
+  contains: ['يحتوي', 'Contains'],
+
+  custCard: ['البطاقة', 'Card'],
+
+  custLast: ['آخر زيارة', 'Last visit'],
+
+  custName: ['الاسم', 'Name'],
+
+  custNone: ['لا يوجد أعضاء بعد', 'No members yet'],
+
+  custPhone: ['الجوال', 'Phone'],
+
+  custPoints: ['النقاط', 'Points'],
+
+  custReward: ['{n} مكافأة', '{n} reward'],
+
+  custSearch: ['ابحث بالاسم أو الجوال أو الرمز', 'Search name, phone or code'],
+
+  custTotal: ['{n} عضو', '{n} members'],
+
+  custWallet: ['في المحفظة', 'In a wallet'],
+
+  descAr: ['الوصف بالعربية', 'Description in Arabic'],
+
+  descEn: ['الوصف بالإنجليزية', 'Description in English'],
+
+  extraPrice: ['سعر الزيادة', 'Extra price'],
+
+  guestMilk: ['حليب الضيف', 'The guest\'s milk'],
+
+  guestPicksMilk: ['الضيف يختار الحليب', 'The guest picks the milk'],
+
+  includes: ['يشمل', 'Includes'],
+
+  ingHint: ['المكونات واحدة لكل الفروع؛ كل فرع يعدّ مخزونه منها. لتتبع الحليب الذي يختاره الضيف أضف المكونات milk_whole وmilk_oat وmilk_almond وmilk_lf.', 'Ingredients are one list for every branch; each branch counts its own stock. To track the milk the guest picks, add milk_whole, milk_oat, milk_almond and milk_lf.'],
+
+  ingId: ['المعرّف', 'Id'],
+
+  ingredients: ['المكونات', 'Ingredients'],
+
+  itemId: ['المعرّف', 'Id'],
+
+  kindDrink: ['مشروبات', 'Drinks'],
+
+  kindFood: ['مأكولات', 'Food'],
+
+  loadFailed: ['تعذّر التحميل', 'Could not load'],
+
+  loading: ['جارٍ التحميل…', 'Loading…'],
+
+  loginBack: ['رجوع', 'Back'],
+
+  loginCode: ['الرمز', 'Code'],
+
+  loginCodeLead: ['اكتب الرمز الذي وصل إلى {p}.', 'Type the code sent to {p}.'],
+
+  loginLead: ['ادخل برقم جوال مسجّل كمالك (OWNER_PHONES في إعداد الخادم). يصلك رمز برسالة نصية.', 'Sign in with a phone listed as an owner (OWNER_PHONES in the server settings). A code comes by SMS.'],
+
+  loginPhone: ['رقم الجوال', 'Phone number'],
+
+  loginSend: ['أرسل الرمز', 'Send the code'],
+
+  loginVerify: ['دخول', 'Sign in'],
+
+  loginWrongCode: ['الرمز غير صحيح', 'Wrong code'],
+
+  loginNotOwner: ['هذا الرقم ليس رقم مالك', 'That number is not an owner\'s'],
+
+  loginBadPhone: ['رقم غير صحيح', 'Not a valid number'],
+
+  loginExpired: ['انتهت صلاحية الرمز', 'The code expired'],
+
+  loginTooMany: ['محاولات كثيرة، انتظر قليلاً', 'Too many tries, wait a little'],
+
+  loginSmsFailed: ['تعذّر إرسال الرسالة (تحقق من إعداد مزود الرسائل)', 'The SMS could not be sent (check the SMS provider settings)'],
+
+  loginOffline: ['تعذّر الاتصال بالخادم', 'Could not reach the server'],
+
+  madeOf: ['مكوّن من', 'Made of'],
+
+  mayContain: ['قد يحتوي (سطح أو أدوات مشتركة)', 'May contain (shared surface or tools)'],
+
+  menuHint: ['المنيو واحد لكل الفروع. بدأ من منيو تطبيق الضيف، وكل تعديل هنا يصل للضيف والكاشير والمطبخ والشاشات.', 'One menu for every branch. It started as the guest app\'s menu; every change here reaches the guest, the till, the kitchen and the screens.'],
+
+  menuInvalid: ['المنيو فيه خطأ: كل صنف يحتاج اسماً ومعرّفاً مختلفاً وسعراً', 'Something is wrong: every item needs a name, its own id and a price'],
+
+  menuItems: ['الأصناف', 'Items'],
+
+  menuSaved: ['حُفظ المنيو ووصل لكل الفروع', 'Menu saved and sent to every branch'],
+
+  minQty: ['حد النفاد', 'Low at'],
+
+  msgAudience: ['إلى', 'To'],
+
+  msgBody: ['النص', 'Message'],
+
+  msgBranch: ['الفرع', 'Branch'],
+
+  msgDays: ['المدة (يوم)', 'Period (days)'],
+
+  msgNew: ['رسالة جديدة', 'New message'],
+
+  msgNoChannels: ['لا قناة جاهزة بعد: اربط مزوّد الرسائل أو حسابات المحفظة (الإعدادات ← الخدمات).', 'No channel is set up yet: connect the SMS provider or the wallet accounts (Settings → Services).'],
+
+  msgNone: ['لم تُرسل رسائل بعد', 'No messages yet'],
+
+  msgQueued: ['تُرسل الآن', 'Sending now'],
+
+  msgReach: ['تصل إلى {m} عضواً: {w} ببطاقة محفظة، {s} وافقوا على الرسائل النصية', 'Reaches {m} members: {w} with a wallet card, {s} agreed to SMS'],
+
+  msgSchedule: ['جدولة', 'Schedule'],
+
+  msgScheduled: ['جُدولت الرسالة', 'Message scheduled'],
+
+  msgSendNow: ['أرسل الآن', 'Send now'],
+
+  msgSent: ['الرسائل', 'Messages'],
+
+  msgStats: ['محفظة {w} · نصية {s} · فشل {f}', 'wallet {w} · SMS {s} · failed {f}'],
+
+  msgTitle: ['العنوان', 'Title'],
+
+  msgWhen: ['وقت الإرسال (فارغ = الآن)', 'Send at (empty = now)'],
+
+  msgStatus_scheduled: ['مجدولة', 'Scheduled'],
+
+  msgStatus_sending: ['تُرسل', 'Sending'],
+
+  msgStatus_sent: ['أُرسلت', 'Sent'],
+
+  msgStatus_cancelled: ['ملغاة', 'Cancelled'],
+
+  msgStatus_failed: ['فشلت', 'Failed'],
+
+  nameAr: ['بالعربية', 'Arabic'],
+
+  nameEn: ['بالإنجليزية', 'English'],
+
+  nav_customers: ['العملاء', 'Customers'],
+
+  nav_menu: ['المنيو', 'Menu'],
+
+  nav_messages: ['الرسائل والحملات', 'Messages & campaigns'],
+
+  nearbyAr: ['نص البطاقة قرب الفرع (عربي)', 'Card text near a branch (Arabic)'],
+
+  nearbyEn: ['نص البطاقة قرب الفرع (إنجليزي)', 'Card text near a branch (English)'],
+
+  noRecipe: ['بلا وصفة', 'No recipe'],
+
+  noSizes: ['بلا أحجام', 'No sizes'],
+
+  parQty: ['المستوى المطلوب', 'Par'],
+
+  picture: ['الصورة', 'Picture'],
+
+  price: ['السعر', 'Price'],
+
+  recipe: ['الوصفة (لحصة واحدة)', 'Recipe (one serving)'],
+
+  recipeHint: ['ما تتكون منه الحصة. يراه الضيف مكوّنات، ويزيل ما يُسمح بإزالته أو يضاعف ما له سعر زيادة، ويُخصم من المخزون بدقة.', 'What one serving is made of. The guest sees it, leaves out what may be left out or doubles what has an extra price, and the stock follows exactly.'],
+
+  remove: ['إزالة', 'Remove'],
+
+  removeCategory: ['حذف الفئة', 'Remove the category'],
+
+  removeItem: ['حذف الصنف', 'Remove the item'],
+
+  save: ['حفظ', 'Save'],
+
+  saveFailed: ['تعذّر الحفظ', 'Could not save'],
+
+  saveMenu: ['حفظ المنيو', 'Save the menu'],
+
+  saved: ['تم الحفظ', 'Saved'],
+
+  scope: ['الفرع', 'Branch'],
+
+  services: ['الخدمات', 'Services'],
+
+  servicesHint: ['مفاتيح الخدمات تُضبط في الخادم (wrangler secret)، انظر docs/setup.md.', 'Service keys are set on the server (wrangler secret); see docs/setup.md.'],
+
+  shelfDays: ['يصلح (يوم)', 'Keeps (days)'],
+
+  signOut: ['تسجيل الخروج', 'Sign out'],
+
+  sizeExtra: ['فرق السعر', 'Price difference'],
+
+  sizeFactor: ['نسبة الكمية', 'Quantity ratio'],
+
+  sizes: ['الأحجام', 'Sizes'],
+
+  station: ['القسم', 'Station'],
+
+  stations: ['أقسام المطبخ', 'Kitchen stations'],
+
+  suitsDiets: ['يناسب', 'Suits'],
+
+  svcApns: ['تحديث بطاقات Apple (APNs)', 'Apple card updates (APNs)'],
+
+  svcApnsHint: ['ارفع شهادة البطاقة كـ mtls-certificate واربطها APNS.', 'Upload the pass certificate as an mtls-certificate bound as APNS.'],
+
+  svcApple: ['Apple Wallet', 'Apple Wallet'],
+
+  svcAppleHint: ['APPLE_PASS_TYPE_ID وAPPLE_TEAM_ID والشهادة والمفتاح وشهادة WWDR.', 'APPLE_PASS_TYPE_ID, APPLE_TEAM_ID, the certificate, its key and the WWDR certificate.'],
+
+  svcGoogle: ['Google Wallet', 'Google Wallet'],
+
+  svcGoogleHint: ['GOOGLE_WALLET_ISSUER_ID وحساب الخدمة ومفتاحه.', 'GOOGLE_WALLET_ISSUER_ID and the service account with its key.'],
+
+  svcMissing: ['غير مفعّل', 'Not set up'],
+
+  svcReady: ['جاهز', 'Ready'],
+
+  svcSms: ['الرسائل النصية', 'SMS'],
+
+  svcSmsHint: ['SMS_PROVIDER ومفاتيح Twilio أو Unifonic.', 'SMS_PROVIDER and the Twilio or Unifonic keys.'],
+
+  taxHint: ['الضريبة تُضاف فوق أسعار المنيو. اتركها 0 إن كانت الأسعار شاملة.', 'Tax is added on top of the menu prices. Leave 0 if the prices include it.'],
+
+  taxRate: ['الضريبة %', 'Tax %'],
+
+  timeZone: ['المنطقة الزمنية', 'Time zone'],
+
+  unit: ['الوحدة', 'Unit'],
+
+  unitCost: ['تكلفة الوحدة', 'Unit cost'],
+
+  spendByIngredient: ['المشتريات حسب المادة', 'Purchases by ingredient'],
+
+  presenceRadius: ['نطاق الطلب من المقهى (متر، 0 يوقف التحقق)', 'Ordering range around the café (metres, 0 turns it off)'],
+  tableSessionMinutes: ['مدة جلسة الطاولة (دقيقة)', 'Table session length (min)'],
+  presenceHint: ['الضيف لا يطلب من طاولته إلا وهو قريب من الفرع (موقع الفرع من إعداد الفرع) وجلسة طاولته مفتوحة؛ تنتهي الجلسة بإغلاق النادل للطاولة أو حين تراها الكاميرا فارغة بضع دقائق أو بانتهاء المدة.', 'A guest orders from their table only while near the branch (its position is in Branch setup) and with their table session open. It ends when the waiter closes the table, a camera sees it empty for a few minutes, or the time runs out.'],
+  custBlock: ['إيقاف الطلب', 'Stop ordering'],
+  custUnblock: ['السماح بالطلب', 'Allow ordering'],
+  custBlocked: ['موقوف', 'Blocked'],
+} as const satisfies Record<string, readonly [string, string]>
+
+export type K = keyof typeof D

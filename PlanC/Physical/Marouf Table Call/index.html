@@ -1,0 +1,570 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Marouf Table Call</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Interactive 3D concept of the Marouf Coffee table call unit: bill, waiter and water buttons, with the table's NFC sticker on the back.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@500;600&family=Manrope:wght@500;600;700;800&display=swap">
+<style>
+/* Layout: one full-screen studio stage holding the 3D unit; a quiet title block top-left, the finish switch top-right,
+   and a single glass control bar at the bottom for camera views and the three calls. */
+:root{
+  --stage-hi:#F5F0E8; --stage-lo:#D7CCBD; --ink:#1C1915; --ink-2:#615950; --ink-3:#7E756A;
+  --glass:rgba(255,253,249,.7); --glass-line:rgba(70,52,30,.12); --seg:rgba(60,46,30,.08); --seg-on:#FFFFFF;
+  --gold:#A9824A; --gold-ink:#7A5A28; --btn:#1C1915; --on-btn:#FBF7EF; --btn-hi:#2E2924;
+  --shadow:0 22px 46px -24px rgba(60,40,15,.55), 0 2px 8px rgba(60,40,15,.06);
+  --f-ui:"Manrope", -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  --f-ar:"IBM Plex Sans Arabic", "SF Arabic", Tahoma, sans-serif;
+  --f-mono:"DM Mono", ui-monospace, Menlo, Consolas, monospace;
+  --ease:cubic-bezier(.22,1,.36,1);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --stage-hi:#2B241E; --stage-lo:#0D0B09; --ink:#F3EEE6; --ink-2:#ADA398; --ink-3:#8C8277;
+    --glass:rgba(30,26,22,.72); --glass-line:rgba(255,255,255,.08); --seg:rgba(255,255,255,.07); --seg-on:#463E35;
+    --gold:#CDAA6C; --gold-ink:#DDBF8C; --btn:#F3EEE6; --on-btn:#141210; --btn-hi:#FFFFFF;
+    --shadow:0 22px 46px -24px rgba(0,0,0,.9);
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --stage-hi:#2B241E; --stage-lo:#0D0B09; --ink:#F3EEE6; --ink-2:#ADA398; --ink-3:#8C8277;
+  --glass:rgba(30,26,22,.72); --glass-line:rgba(255,255,255,.08); --seg:rgba(255,255,255,.07); --seg-on:#463E35;
+  --gold:#CDAA6C; --gold-ink:#DDBF8C; --btn:#F3EEE6; --on-btn:#141210; --btn-hi:#FFFFFF;
+  --shadow:0 22px 46px -24px rgba(0,0,0,.9);
+  color-scheme:dark;
+}
+html, body{ height:100%; }
+body{ background:var(--stage-lo); color:var(--ink); font-family:var(--f-ui); overflow:hidden; -webkit-font-smoothing:antialiased; }
+button{ font:inherit; color:inherit; }
+:focus-visible{ outline:2px solid var(--gold); outline-offset:2px; }
+
+.stage{ position:fixed; inset:0; background:radial-gradient(120% 85% at 50% 24%, var(--stage-hi) 0%, var(--stage-lo) 82%); }
+#gl{ position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:none; cursor:grab; }
+#gl.dragging{ cursor:grabbing; }
+#gl.over{ cursor:pointer; }
+
+.ui{ position:fixed; inset:0; display:flex; flex-direction:column; justify-content:space-between; gap:16px; pointer-events:none;
+  padding-top:max(18px, env(safe-area-inset-top, 0px)); padding-bottom:max(16px, env(safe-area-inset-bottom, 0px));
+  padding-left:max(16px, env(safe-area-inset-left, 0px)); padding-right:max(16px, env(safe-area-inset-right, 0px)); }
+.top{ display:flex; justify-content:space-between; align-items:flex-start; gap:14px; flex-wrap:wrap; }
+.top > *, .bottom > *{ pointer-events:auto; }
+.brand{ display:grid; gap:6px; min-width:0; }
+.eyebrow{ font-family:var(--f-mono); font-size:11px; letter-spacing:.16em; text-transform:uppercase; color:var(--gold-ink); }
+.brand h1{ margin:0; font-size:clamp(26px, 3.6vw, 36px); font-weight:800; line-height:1; letter-spacing:-.025em; text-wrap:balance; }
+.brand h1 span{ display:block; margin-top:6px; font-family:var(--f-ar); font-size:.56em; font-weight:600; letter-spacing:0; color:var(--ink-2); text-align:left; }
+.spec{ font-family:var(--f-mono); font-size:11.5px; color:var(--ink-2); font-variant-numeric:tabular-nums; }
+
+.seg{ display:inline-flex; gap:2px; padding:3px; border-radius:13px; background:var(--seg); }
+.seg button{ display:inline-flex; align-items:center; gap:7px; height:34px; padding:0 13px; border:0; border-radius:10px; background:transparent; color:var(--ink-2);
+  font-size:13.5px; font-weight:700; cursor:pointer; transition:background-color .25s var(--ease), color .25s, box-shadow .25s; }
+.seg button[aria-checked="true"]{ background:var(--seg-on); color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08), 0 4px 10px -4px rgba(0,0,0,.18); }
+.top .seg{ background:var(--glass); border:1px solid var(--glass-line); -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); }
+.sw{ width:13px; height:13px; border-radius:50%; box-shadow:inset 0 0 0 1px rgba(0,0,0,.18); }
+.sw-black{ background:#17120E; }
+.sw-gold{ background:linear-gradient(135deg, #EAD8AA, #AE884D); }
+
+.bottom{ display:grid; justify-items:center; gap:10px; }
+.hint{ margin:0; font-size:12.5px; color:var(--ink-3); text-align:center; }
+.bar{ display:flex; flex-wrap:wrap; justify-content:center; align-items:center; gap:10px; max-width:100%; padding:9px; border-radius:22px;
+  background:var(--glass); border:1px solid var(--glass-line); box-shadow:var(--shadow); -webkit-backdrop-filter:blur(18px) saturate(1.3); backdrop-filter:blur(18px) saturate(1.3); }
+.calls{ display:flex; flex-wrap:wrap; justify-content:center; gap:8px; }
+.call{ display:inline-flex; align-items:center; gap:8px; height:44px; padding:0 15px 0 11px; border:0; border-radius:14px; background:var(--btn); color:var(--on-btn);
+  font-size:14px; font-weight:800; cursor:pointer; transition:transform .2s var(--ease), background-color .2s; }
+.call:hover{ background:var(--btn-hi); }
+.call:active{ transform:scale(.96); }
+.call svg{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.call small{ font-family:var(--f-ar); font-size:13px; font-weight:600; opacity:.72; }
+
+.toast{ position:fixed; left:50%; top:max(18px, env(safe-area-inset-top, 0px)); z-index:5; display:flex; align-items:center; gap:12px; width:max-content; max-width:calc(100% - 32px);
+  padding:10px 16px 10px 10px; border-radius:18px; background:var(--glass); border:1px solid var(--glass-line); box-shadow:var(--shadow);
+  -webkit-backdrop-filter:blur(18px); backdrop-filter:blur(18px); transform:translate(-50%, calc(-100% - 30px)); transition:transform .55s cubic-bezier(.2,1.2,.3,1); pointer-events:none; }
+.toast.show{ transform:translate(-50%, 0); }
+.t-dot{ flex:none; width:34px; height:34px; border-radius:11px; display:grid; place-items:center; background:var(--btn); color:var(--gold); }
+.t-dot svg{ width:18px; height:18px; fill:none; stroke:currentColor; stroke-width:1.9; stroke-linecap:round; stroke-linejoin:round; }
+.t-txt{ display:grid; gap:2px; min-width:0; }
+.t-txt b{ font-size:14px; font-weight:800; }
+.t-txt span{ font-size:12.5px; color:var(--ink-2); }
+.t-txt .ar{ font-family:var(--f-ar); font-weight:600; }
+
+.status{ position:fixed; inset:0; display:grid; place-items:center; padding-inline:24px; text-align:center; font-size:14px; color:var(--ink-2); pointer-events:none; transition:opacity .5s var(--ease); }
+.status.gone{ opacity:0; }
+
+@media (max-width:640px){
+  .top{ justify-content:flex-start; }
+  .brand h1{ font-size:26px; }
+  .bar{ border-radius:20px; }
+  .call{ padding:0 12px 0 9px; font-size:13.5px; }
+  .call small{ display:none; }
+}
+@media (prefers-reduced-motion: reduce){
+  *, *::before, *::after{ transition-duration:.01ms !important; }
+}
+</style>
+
+<div class="stage" id="stage">
+  <canvas id="gl" role="img" aria-label="3D model of the Marouf table call unit: a black wedge with three gold-ringed buttons for the bill, the waiter and water, and the table's NFC sticker on the back."></canvas>
+</div>
+
+<div class="ui">
+  <header class="top">
+    <div class="brand">
+      <span class="eyebrow">Marouf Coffee · Concept</span>
+      <h1>Table Call <span lang="ar" dir="rtl">منادي الطاولة</span></h1>
+      <span class="spec">140 × 80 × 61 mm · 3 buttons · NFC + QR on the back</span>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="Finish" id="finish">
+      <button type="button" role="radio" aria-checked="true" data-f="black"><i class="sw sw-black" aria-hidden="true"></i>Espresso</button>
+      <button type="button" role="radio" aria-checked="false" data-f="gold"><i class="sw sw-gold" aria-hidden="true"></i>Gold</button>
+    </div>
+  </header>
+
+  <div class="bottom">
+    <p class="hint">Drag to turn · scroll or pinch to zoom · tap a button on the unit</p>
+    <div class="bar">
+      <div class="seg" role="radiogroup" aria-label="View" id="views">
+        <button type="button" role="radio" aria-checked="true" data-v="front">Front</button>
+        <button type="button" role="radio" aria-checked="false" data-v="top">Top</button>
+        <button type="button" role="radio" aria-checked="false" data-v="back">Back</button>
+      </div>
+      <div class="calls" role="group" aria-label="Try a call">
+        <button type="button" class="call" data-c="bill"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 3.5h11v17l-2.2-1.4-1.6 1.4-1.7-1.4-1.7 1.4-1.6-1.4-2.2 1.4z"/><path d="M9.5 8.5h5M9.5 12h5"/></svg><span>Bill</span><small lang="ar">الحساب</small></button>
+        <button type="button" class="call" data-c="waiter"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18h16"/><path d="M5.5 18a6.5 6.5 0 0 1 13 0"/><path d="M12 11.5V9.9"/><circle cx="12" cy="8.6" r="1.3"/></svg><span>Waiter</span><small lang="ar">النادل</small></button>
+        <button type="button" class="call" data-c="water"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.8c3.4 4.3 5.6 7.4 5.6 10.4a5.6 5.6 0 0 1-11.2 0c0-3 2.2-6.1 5.6-10.4z"/><path d="M9.6 14.6a2.6 2.6 0 0 0 2 2.4"/></svg><span>Water</span><small lang="ar">ماء</small></button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status" aria-live="polite">
+  <span class="t-dot" id="tIcon" aria-hidden="true"></span>
+  <span class="t-txt"><b id="tEn"></b><span id="tSub"></span></span>
+</div>
+<div class="status" id="status">Building the 3D model…</div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>
+(() => {
+'use strict';
+const $ = (s, r) => (r || document).querySelector(s);
+const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
+const reduce = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
+const statusEl = $('#status');
+const fail = msg => { statusEl.textContent = msg; statusEl.classList.remove('gone'); };
+
+/* the three calls, as printed on the unit */
+const CALLS = {
+  bill:   { en: 'BILL',   ar: 'الحساب', done: 'Bill requested',       doneAr: 'تم طلب الحساب',
+            icon: ['M6.5 3.5h11v17l-2.2-1.4-1.6 1.4-1.7-1.4-1.7 1.4-1.6-1.4-2.2 1.4z', 'M9.5 8.5h5M9.5 12h5'] },
+  waiter: { en: 'WAITER', ar: 'النادل', done: 'Waiter is on the way', doneAr: 'النادل في الطريق',
+            icon: ['M4 18h16', 'M5.5 18a6.5 6.5 0 0 1 13 0', 'M12 11.5V9.9', 'M10.7 8.6a1.3 1.3 0 1 0 2.6 0a1.3 1.3 0 1 0-2.6 0'] },
+  water:  { en: 'WATER',  ar: 'ماء',    done: 'Water is on the way',  doneAr: 'الماء في الطريق',
+            icon: ['M12 3.8c3.4 4.3 5.6 7.4 5.6 10.4a5.6 5.6 0 0 1-11.2 0c0-3 2.2-6.1 5.6-10.4z', 'M9.6 14.6a2.6 2.6 0 0 0 2 2.4'] }
+};
+const ORDER = ['bill', 'waiter', 'water'];
+const TABLE = '07';
+
+/* ---------- toast + sound (UI works even if 3D can't start) ---------- */
+let toastT = 0, ac = null;
+function toast(id) {
+  const c = CALLS[id], el = $('#toast');
+  $('#tIcon').innerHTML = `<svg viewBox="0 0 24 24">${c.icon.map(d => `<path d="${d}"/>`).join('')}</svg>`;
+  $('#tEn').textContent = `Table ${TABLE} · ${c.done}`;
+  $('#tSub').innerHTML = `<span class="ar" lang="ar" dir="rtl">طاولة ${TABLE} · ${c.doneAr}</span>`;
+  el.classList.add('show');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2600);
+}
+function ding() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    ac = ac || new AC();
+    if (ac.state === 'suspended') ac.resume();
+    const t = ac.currentTime;
+    [[1318.5, 0, .5, .12], [1760, .09, .7, .1], [2637, .09, .25, .02]].forEach(([f, at, dur, v]) => {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueAtTime(.0001, t + at); g.gain.exponentialRampToValueAtTime(v, t + at + .01); g.gain.exponentialRampToValueAtTime(.0001, t + at + dur);
+      o.connect(g); g.connect(ac.destination); o.start(t + at); o.stop(t + at + dur + .05);
+    });
+  } catch (e) {}
+}
+
+if (!window.THREE) { fail('The 3D library could not load. Check your connection and reload the page.'); return; }
+
+const canvas = $('#gl'), stage = $('#stage');
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' });
+} catch (e) { fail('This browser has 3D graphics (WebGL) turned off, so the model can’t be shown.'); return; }
+THREE.ColorManagement.legacyMode = false;
+renderer.setClearColor(0x000000, 0);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.08;
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const maxAniso = renderer.capabilities.getMaxAnisotropy();
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(28, 1, 5, 5000);
+
+/* studio reflections: a soft room with a big overhead box and warm side strips */
+(function studio() {
+  const env = new THREE.Scene();
+  const room = new THREE.Mesh(new THREE.BoxGeometry(30, 16, 30), new THREE.MeshBasicMaterial({ side: THREE.BackSide }));
+  room.material.color.setScalar(.16); room.position.y = 6; env.add(room);
+  const lamp = (w, h, pos, rot, k, tint) => {
+    const m = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
+    m.color.set(tint || 0xffffff).multiplyScalar(k);
+    const p = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+    p.position.set(pos[0], pos[1], pos[2]); p.rotation.set(rot[0], rot[1], rot[2]); env.add(p);
+  };
+  lamp(12, 5, [0, 13.6, 1], [Math.PI / 2, 0, 0], 7);
+  lamp(3, 10, [-14.6, 6, 3], [0, Math.PI / 2, 0], 3.4, 0xFFE2BC);
+  lamp(3, 10, [14.6, 6, -3], [0, -Math.PI / 2, 0], 2.2);
+  lamp(14, 3, [0, 4, -14.6], [0, 0, 0], 1.6);
+  lamp(10, 2.5, [0, 2.2, 14.6], [0, Math.PI, 0], 1.3, 0xFFF0DA);
+  const pm = new THREE.PMREMGenerator(renderer);
+  scene.environment = pm.fromScene(env, .04).texture;
+  pm.dispose();
+})();
+
+const hemi = new THREE.HemisphereLight(0xFFF4E6, 0x2E261F, .45);
+const key = new THREE.DirectionalLight(0xFFF2E0, 1.25);
+key.position.set(-170, 300, 230); key.castShadow = true;
+key.shadow.mapSize.set(2048, 2048);
+Object.assign(key.shadow.camera, { left: -170, right: 170, top: 170, bottom: -170, near: 50, far: 900 });
+key.shadow.bias = -.0004; key.shadow.normalBias = .5;
+const rim = new THREE.DirectionalLight(0xFFE0B5, .6); rim.position.set(220, 180, -260);
+const glow = new THREE.PointLight(0xFFC979, 0, 95, 2);
+scene.add(hemi, key, rim, glow);
+
+/* the table: a shadow catcher plus a soft contact shadow under the unit */
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(1800, 1800), new THREE.ShadowMaterial({ opacity: .2 }));
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const contact = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'), rg = g.createRadialGradient(128, 128, 8, 128, 128, 128);
+  rg.addColorStop(0, 'rgba(0,0,0,.6)'); rg.addColorStop(.5, 'rgba(0,0,0,.24)'); rg.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 256, 256);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(240, 150), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, opacity: .5 }));
+  m.rotation.x = -Math.PI / 2; m.position.y = .2; scene.add(m);
+  return m;
+})();
+
+/* ---------- geometry helpers ---------- */
+const V2 = (x, y) => new THREE.Vector2(x, y);
+function roundedShape(pts, radii) {
+  const s = new THREE.Shape(), n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n], r = radii[i];
+    const v1 = p0.clone().sub(p1).normalize(), v2 = p2.clone().sub(p1).normalize();
+    const ang = Math.acos(Math.max(-1, Math.min(1, v1.dot(v2)))), t = r / Math.tan(ang / 2);
+    const a = p1.clone().addScaledVector(v1, t), b = p1.clone().addScaledVector(v2, t);
+    if (i === 0) s.moveTo(a.x, a.y); else s.lineTo(a.x, a.y);
+    s.quadraticCurveTo(p1.x, p1.y, b.x, b.y);
+  }
+  s.closePath();
+  return s;
+}
+function roundedRect(w, h, r) {
+  return roundedShape([V2(-w / 2, -h / 2), V2(w / 2, -h / 2), V2(w / 2, h / 2), V2(-w / 2, h / 2)], [r, r, r, r]);
+}
+/* smooth shading across bevels while keeping real corners crisp */
+function smoothNormals(geo, deg) {
+  const pos = geo.attributes.position, n = pos.count, lim = Math.cos(deg * Math.PI / 180), fn = new Float32Array(n * 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), e1 = new THREE.Vector3(), e2 = new THREE.Vector3();
+  for (let i = 0; i < n; i += 3) {
+    a.fromBufferAttribute(pos, i); b.fromBufferAttribute(pos, i + 1); c.fromBufferAttribute(pos, i + 2);
+    e1.subVectors(c, b); e2.subVectors(a, b); e1.cross(e2).normalize();
+    for (let k = 0; k < 3; k++) fn.set([e1.x, e1.y, e1.z], (i + k) * 3);
+  }
+  const groups = new Map();
+  for (let i = 0; i < n; i++) {
+    const k = `${Math.round(pos.getX(i) * 50)}|${Math.round(pos.getY(i) * 50)}|${Math.round(pos.getZ(i) * 50)}`;
+    let g = groups.get(k); if (!g) groups.set(k, g = []); g.push(i);
+  }
+  const out = new Float32Array(n * 3);
+  for (const g of groups.values()) for (const i of g) {
+    let x = 0, y = 0, z = 0;
+    for (const j of g) if (fn[i * 3] * fn[j * 3] + fn[i * 3 + 1] * fn[j * 3 + 1] + fn[i * 3 + 2] * fn[j * 3 + 2] >= lim) { x += fn[j * 3]; y += fn[j * 3 + 1]; z += fn[j * 3 + 2]; }
+    const l = Math.hypot(x, y, z) || 1;
+    out[i * 3] = x / l; out[i * 3 + 1] = y / l; out[i * 3 + 2] = z / l;
+  }
+  geo.setAttribute('normal', new THREE.BufferAttribute(out, 3));
+  return geo;
+}
+const lathe = pts => new THREE.LatheGeometry(pts.map(p => V2(p[0], p[1])), 96);
+
+/* ---------- materials ---------- */
+const M = {
+  body: new THREE.MeshPhysicalMaterial({ color: 0x17120E, roughness: .46, metalness: 0, clearcoat: .4, clearcoatRoughness: .32 }),
+  base: new THREE.MeshStandardMaterial({ color: 0xC9A363, metalness: 1, roughness: .3 }),
+  bezel: new THREE.MeshStandardMaterial({ color: 0xD2AF6F, metalness: 1, roughness: .24 }),
+  cap: new THREE.MeshPhysicalMaterial({ color: 0x0E0C0A, roughness: .22, metalness: 0, clearcoat: 1, clearcoatRoughness: .06 }),
+  slab: new THREE.MeshStandardMaterial({ color: 0x141210, roughness: .5 })
+};
+
+/* ---------- the unit: millimetres, x across, y up, z toward the seated guest ---------- */
+const unit = new THREE.Group(); scene.add(unit);
+
+/* body: a wedge profile (back 52, front 11 before the 3 mm bevel) extruded 140 mm wide */
+const bodyGeo = new THREE.ExtrudeGeometry(
+  roundedShape([V2(0, 0), V2(74, 0), V2(74, 11), V2(0, 52)], [3, 3, 5, 5]),
+  { depth: 134, steps: 1, curveSegments: 20, bevelEnabled: true, bevelThickness: 3, bevelSize: 3, bevelSegments: 8 });
+bodyGeo.rotateY(-Math.PI / 2); bodyGeo.translate(67, 3, -37);
+smoothNormals(bodyGeo, 40);
+const body = new THREE.Mesh(bodyGeo, M.body);
+body.position.y = 3; body.castShadow = true; body.receiveShadow = true; unit.add(body);
+
+/* gold base plate the body sits on */
+const baseGeo = new THREE.ExtrudeGeometry(roundedRect(138, 78, 9), { depth: 1.8, curveSegments: 16, bevelEnabled: true, bevelThickness: .6, bevelSize: .6, bevelSegments: 3 });
+baseGeo.rotateX(-Math.PI / 2); baseGeo.translate(0, .6, 0); smoothNormals(baseGeo, 40);
+const base = new THREE.Mesh(baseGeo, M.base); base.castShadow = true; base.receiveShadow = true; unit.add(base);
+
+/* the sloped top face (29° toward the guest): its own frame for the print and the buttons */
+const top = new THREE.Group();
+top.position.set(0, 40.12, 1.45); top.rotation.x = .506; unit.add(top);
+const decal = new THREE.Mesh(new THREE.PlaneGeometry(128, 70),
+  new THREE.MeshStandardMaterial({ transparent: true, roughness: .42, metalness: .25, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+decal.rotation.x = -Math.PI / 2; decal.position.set(0, .06, 2.77); decal.visible = false; top.add(decal);
+
+/* front lip: the table number */
+const lip = new THREE.Mesh(new THREE.PlaneGeometry(46, 4.2),
+  new THREE.MeshStandardMaterial({ transparent: true, roughness: .35, metalness: .6, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }));
+lip.position.set(0, 11.6, 40.06); lip.visible = false; unit.add(lip);
+
+/* back: the table's NFC + QR sticker under an epoxy dome */
+const back = new THREE.Group(); back.position.set(0, 29.25, -40); back.rotation.y = Math.PI; unit.add(back);
+const slabGeo = new THREE.ExtrudeGeometry(roundedRect(90, 38, 5), { depth: .5, curveSegments: 12, bevelEnabled: true, bevelThickness: .35, bevelSize: .35, bevelSegments: 3 });
+smoothNormals(slabGeo, 40);
+const slab = new THREE.Mesh(slabGeo, M.slab); slab.castShadow = true; back.add(slab);
+const sticker = new THREE.Mesh(new THREE.PlaneGeometry(90, 38),
+  new THREE.MeshPhysicalMaterial({ transparent: true, roughness: .2, clearcoat: 1, clearcoatRoughness: .04 }));
+sticker.position.z = 1.25; sticker.visible = false; back.add(sticker);
+
+/* buttons */
+const bezelGeo = lathe([[10.5, 0], [13.1, 0], [13.6, .35], [13.7, 1.2], [13.4, 1.85], [12.8, 2.1], [11.2, 2.1], [10.7, 1.8], [10.5, 1.2], [10.5, 0]]);
+const capGeo = lathe([[.01, 0], [10, 0], [10.2, .2], [10.2, 3.1], [9.9, 3.8], [9.3, 4.25], [8.4, 4.4], [.01, 4.4]]);
+const ledGeo = new THREE.TorusGeometry(10.45, .32, 12, 96); ledGeo.rotateX(Math.PI / 2);
+const iconGeo = new THREE.CircleGeometry(6.6, 64); iconGeo.rotateX(-Math.PI / 2);
+const haloTex = (() => {
+  const c = document.createElement('canvas'); c.width = c.height = 128;
+  const g = c.getContext('2d'), rg = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(.35, 'rgba(255,255,255,.35)'); rg.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = rg; g.fillRect(0, 0, 128, 128);
+  return new THREE.CanvasTexture(c);
+})();
+const buttons = [], pickables = [];
+ORDER.forEach((id, i) => {
+  const g = new THREE.Group(); g.position.set((i - 1) * 40, 0, -1.23); top.add(g);
+  const bezel = new THREE.Mesh(bezelGeo, M.bezel); bezel.castShadow = true; bezel.receiveShadow = true; g.add(bezel);
+  const led = new THREE.Mesh(ledGeo, new THREE.MeshStandardMaterial({ color: 0x2A1E0E, emissive: 0xFFC56B, emissiveIntensity: .25, roughness: .4 }));
+  led.position.y = 1.2; g.add(led);
+  const press = new THREE.Group(); g.add(press);
+  const cap = new THREE.Mesh(capGeo, M.cap); cap.position.y = .2; cap.castShadow = true; press.add(cap);
+  const icon = new THREE.Mesh(iconGeo, new THREE.MeshStandardMaterial({ transparent: true, metalness: .6, roughness: .3, depthWrite: false }));
+  icon.position.y = 4.64; icon.visible = false; press.add(icon);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color: 0xFFC97A, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+  halo.position.y = 3; halo.scale.set(52, 52, 1); g.add(halo);
+  cap.userData.id = icon.userData.id = id;
+  pickables.push(cap, icon);
+  buttons.push({ id, g, press, led, icon, halo, t: 99 });
+});
+
+/* ---------- printed artwork, drawn once the logo files and fonts are in ---------- */
+const loadImg = src => new Promise(res => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; });
+const tex = (c, srgb) => { const t = new THREE.CanvasTexture(c); if (srgb !== false) t.encoding = THREE.sRGBEncoding; t.anisotropy = maxAniso; return t; };
+function spaced(g, text, cx, y, sp) {
+  const ch = [...text], ws = ch.map(c => g.measureText(c).width), tot = ws.reduce((a, b) => a + b, 0) + sp * (ch.length - 1);
+  let x = cx - tot / 2; g.textAlign = 'left';
+  ch.forEach((c, i) => { g.fillText(c, x, y); x += ws[i] + sp; });
+}
+function topArt(IMG, dark) {
+  const k = 16, c = document.createElement('canvas'); c.width = 128 * k; c.height = 70 * k;
+  const g = c.getContext('2d'), X = mm => (mm + 64) * k, Y = mm => (mm + 35) * k;
+  const ink = dark ? '#16120F' : '#F3EADB', gold = dark ? '#2B2014' : '#D6B475';
+  const em = dark ? IMG.emBlack : IMG.em, wm = dark ? IMG.wmBlack : IMG.wm;
+  const eh = 10.5, wh = 7.6, ww = wh * 250 / 70, gap = 2.2, x0 = -(eh + gap + ww) / 2, cy = -27.4;
+  if (em) g.drawImage(em, X(x0), Y(cy - eh / 2), eh * k, eh * k);
+  if (wm) g.drawImage(wm, X(x0 + eh + gap), Y(cy - wh / 2), ww * k, wh * k);
+  ORDER.forEach((id, i) => {
+    const x = (i - 1) * 40, c2 = CALLS[id];
+    g.fillStyle = ink; g.font = `800 ${3.4 * k}px Manrope, Arial, sans-serif`;
+    spaced(g, c2.en, X(x), Y(18.6), .5 * k);
+    g.fillStyle = gold; g.font = `600 ${4.6 * k}px "IBM Plex Sans Arabic", Tahoma, sans-serif`;
+    g.textAlign = 'center'; g.direction = 'rtl'; g.fillText(c2.ar, X(x), Y(26)); g.direction = 'ltr';
+  });
+  return tex(c);
+}
+function lipArt(dark) {
+  const k = 24, c = document.createElement('canvas'); c.width = 46 * k; c.height = 4.2 * k;
+  const g = c.getContext('2d');
+  g.fillStyle = dark ? '#16120F' : '#D6B475'; g.font = `800 ${3 * k}px Manrope, Arial, sans-serif`; g.textBaseline = 'middle';
+  spaced(g, `TABLE ${TABLE}`, c.width / 2, c.height / 2 + .1 * k, .7 * k);
+  return tex(c);
+}
+function iconArt(paths) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.scale(256 / 24, 256 / 24); g.strokeStyle = '#E4C88E'; g.lineWidth = 1.7; g.lineCap = 'round'; g.lineJoin = 'round';
+  paths.forEach(d => g.stroke(new Path2D(d)));
+  return tex(c);
+}
+const ART = {};
+async function buildArt() {
+  const fonts = Promise.all(['800 40px Manrope', '600 40px "IBM Plex Sans Arabic"'].map(f => document.fonts.load(f, f.includes('Arabic') ? 'الحساب' : 'BILL').catch(() => {})));
+  const [em, emBlack, wm, wmBlack, st] = await Promise.all(['emblem.svg', 'emblem-black.svg', 'wordmark-light.svg', 'wordmark-black.svg', 'sticker-07.png'].map(loadImg));
+  await Promise.race([fonts, new Promise(r => setTimeout(r, 2500))]);
+  const IMG = { em, emBlack, wm, wmBlack };
+  ART.top = { black: topArt(IMG, false), gold: topArt(IMG, true) };
+  ART.lip = { black: lipArt(false), gold: lipArt(true) };
+  buttons.forEach(b => { b.icon.material.map = iconArt(CALLS[b.id].icon); b.icon.material.needsUpdate = true; b.icon.visible = true; });
+  if (st) { const t = new THREE.Texture(st); t.encoding = THREE.sRGBEncoding; t.anisotropy = maxAniso; t.needsUpdate = true; sticker.material.map = t; sticker.material.needsUpdate = true; sticker.visible = true; }
+  decal.visible = lip.visible = true;
+  applyFinish(finish);
+}
+
+/* ---------- finishes ---------- */
+let finish = 'black';
+function applyFinish(f) {
+  finish = f;
+  const gold = f === 'gold';
+  M.body.color.set(gold ? 0xC4A066 : 0x17120E);
+  M.body.metalness = gold ? .95 : 0; M.body.roughness = gold ? .34 : .46; M.body.clearcoat = gold ? .25 : .4;
+  M.base.color.set(gold ? 0x141210 : 0xC9A363); M.base.metalness = gold ? .55 : 1; M.base.roughness = gold ? .34 : .3;
+  M.bezel.color.set(gold ? 0x1A1612 : 0xD2AF6F); M.bezel.metalness = gold ? .7 : 1; M.bezel.roughness = gold ? .3 : .24;
+  if (ART.top) {
+    decal.material.map = ART.top[f]; decal.material.needsUpdate = true;
+    lip.material.map = ART.lip[f]; lip.material.needsUpdate = true;
+  }
+}
+$$('#finish button').forEach(b => b.addEventListener('click', () => {
+  $$('#finish button').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+  applyFinish(b.dataset.f);
+}));
+
+/* ---------- stage theme ---------- */
+const isDark = () => { const t = document.documentElement.getAttribute('data-theme'); return t ? t === 'dark' : !!(window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches); };
+function applyStage() {
+  const d = isDark();
+  ground.material.opacity = d ? .5 : .2; contact.material.opacity = d ? .85 : .5;
+  rim.intensity = d ? 1.1 : .6; hemi.intensity = d ? .35 : .45;
+}
+applyStage();
+if (window.matchMedia) { const mq = matchMedia('(prefers-color-scheme: dark)'); (mq.addEventListener ? mq.addEventListener('change', applyStage) : mq.addListener(applyStage)); }
+new MutationObserver(applyStage).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+/* ---------- camera: a simple orbit around the unit ---------- */
+const target = new THREE.Vector3(0, 27, 0);
+const VIEWS = { front: { az: -.42, po: 1.08, k: 1 }, top: { az: 0, po: .506, k: .92 }, back: { az: Math.PI - .38, po: 1.2, k: .95 } };
+const rig = { az: VIEWS.front.az, po: VIEWS.front.po, r: 400, tAz: VIEWS.front.az, tPo: VIEWS.front.po, tR: 400 };
+let fitR = 400, lastTouch = 0;
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+function setView(v) {
+  const p = VIEWS[v];
+  rig.tAz = rig.az + wrap(p.az - rig.az); rig.tPo = p.po; rig.tR = fitR * p.k;
+  if (reduce) { rig.az = rig.tAz; rig.po = rig.tPo; rig.r = rig.tR; }
+  $$('#views button').forEach(x => x.setAttribute('aria-checked', String(x.dataset.v === v)));
+  lastTouch = performance.now();
+}
+$$('#views button').forEach(b => b.addEventListener('click', () => setView(b.dataset.v)));
+
+function resize() {
+  const w = stage.clientWidth || innerWidth, h = stage.clientHeight || innerHeight;
+  const bar = $('.bottom').getBoundingClientRect(), off = Math.min(h * .28, Math.max(0, h - bar.top) * .9);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / (h + off);
+  camera.setViewOffset(w, h + off, 0, off, w, h);
+  camera.updateProjectionMatrix();
+  const vf = Math.tan(camera.fov * Math.PI / 360);
+  const prev = fitR;
+  fitR = Math.max(150 / vf, 205 / (vf * camera.aspect)) / 2;
+  rig.r *= fitR / prev; rig.tR *= fitR / prev;
+}
+window.addEventListener('resize', resize);
+
+/* pointer: drag to orbit, pinch or wheel to zoom, tap a button to press it */
+const ptrs = new Map(), ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+let moved = 0, pinch0 = 0, r0 = 0;
+function hit(e) {
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  const h = ray.intersectObjects(pickables, false)[0];
+  return h ? h.object.userData.id : null;
+}
+canvas.addEventListener('pointerdown', e => {
+  try { canvas.setPointerCapture(e.pointerId); } catch (er) {}
+  ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (ptrs.size === 1) moved = 0;
+  if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y) || 1; r0 = rig.tR; }
+  canvas.classList.add('dragging'); lastTouch = performance.now();
+});
+canvas.addEventListener('pointermove', e => {
+  const p = ptrs.get(e.pointerId);
+  if (!p) { if (e.pointerType === 'mouse') canvas.classList.toggle('over', !!hit(e)); return; }
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (ptrs.size === 1) { moved += Math.abs(dx) + Math.abs(dy); rig.tAz -= dx * .008; rig.tPo = clamp(rig.tPo - dy * .006, .25, 1.45); }
+  else if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; rig.tR = clamp(r0 * pinch0 / (Math.hypot(a.x - b.x, a.y - b.y) || 1), fitR * .55, fitR * 1.8); moved = 99; }
+  lastTouch = performance.now();
+});
+const release = e => {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  if (!ptrs.size) {
+    canvas.classList.remove('dragging');
+    if (e.type === 'pointerup' && moved < 6) { const id = hit(e); if (id) call(id); }
+  }
+};
+canvas.addEventListener('pointerup', release);
+canvas.addEventListener('pointercancel', release);
+canvas.addEventListener('wheel', e => { e.preventDefault(); rig.tR = clamp(rig.tR * Math.exp(e.deltaY * .0012), fitR * .55, fitR * 1.8); lastTouch = performance.now(); }, { passive: false });
+
+/* a call: the cap sinks, its ring lights up, a chime, and the request appears */
+function call(id) {
+  const b = buttons.find(x => x.id === id);
+  if (!b) return;
+  b.t = 0; lastTouch = performance.now();
+  ding(); toast(id);
+}
+$$('.call').forEach(el => el.addEventListener('click', () => call(el.dataset.c)));
+
+/* ---------- loop ---------- */
+const wp = new THREE.Vector3();
+let last = performance.now();
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(.05, (now - last) / 1000); last = now;
+  if (!reduce && !ptrs.size && now - lastTouch > 6000) rig.tAz += dt * .1;
+  const f = reduce ? 1 : 1 - Math.exp(-dt * 6);
+  rig.az += (rig.tAz - rig.az) * f; rig.po += (rig.tPo - rig.po) * f; rig.r += (rig.tR - rig.r) * f;
+  const sp = Math.sin(rig.po);
+  camera.position.set(target.x + rig.r * sp * Math.sin(rig.az), target.y + rig.r * Math.cos(rig.po), target.z + rig.r * sp * Math.cos(rig.az));
+  camera.lookAt(target);
+  let lit = null;
+  for (const b of buttons) {
+    b.t += dt;
+    const t = b.t, down = t < .14 ? t / .14 : t < .42 ? 1 - (t - .14) / .28 : 0;
+    b.press.position.y = -1.5 * Math.sin(down * Math.PI / 2);
+    const e = t < 3 ? Math.exp(-t * 1.25) : 0;
+    b.led.material.emissiveIntensity = .25 + 4.2 * e;
+    b.halo.material.opacity = .9 * e;
+    if (e > .02 && (!lit || e > lit.e)) lit = { b, e };
+  }
+  if (lit) { lit.b.g.getWorldPosition(wp); glow.position.set(wp.x, wp.y + 10, wp.z + 6); glow.intensity = 2.2 * lit.e; } else glow.intensity = 0;
+  renderer.render(scene, camera);
+}
+
+resize();
+setView('front');
+rig.az = rig.tAz; rig.po = rig.tPo; rig.r = rig.tR * 1.25;
+requestAnimationFrame(frame);
+buildArt().then(() => statusEl.classList.add('gone')).catch(() => statusEl.classList.add('gone'));
+})();
+</script>
+
+</body></html>

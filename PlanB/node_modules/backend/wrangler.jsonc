@@ -1,0 +1,55 @@
+// The Cloudflare Worker that is PlanB's whole backend: the API, the database (D1), uploaded media (R2),
+// the wallet passes, SMS, the scheduled jobs, and the built apps (Client, Staff, Admin, Vision).
+// Secrets (SMS, Apple, Google) are not here: see .dev.vars.example and `wrangler secret put`.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "planb",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // the built apps; the Worker runs first only for its own paths (see network.config.ts)
+  "assets": {
+    "directory": "./dist/public",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*", "/media/*", "/wallet/*"]
+  },
+
+  // the planb database on the account (created 2026-10-31, Eastern Europe, near Amman)
+  "d1_databases": [{ "binding": "DB", "database_name": "planb", "database_id": "c5a57b41-eecf-421c-a6b1-f13e30cd8e80", "migrations_dir": "migrations" }],
+
+  // `wrangler r2 bucket create planb-media`
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "planb-media" }],
+
+  // every minute: scheduled notifications, late orders, campaigns (once a day), cleanup
+  "triggers": { "crons": ["* * * * *"] },
+
+  // the wallet pass pictures in "Digital Loyalty Card" are bundled into the Worker
+  "rules": [{ "type": "Data", "globs": ["**/*.png"], "fallthrough": true }],
+
+  // Apple Wallet updates are pushed over APNs with the pass certificate. Upload it once with
+  //   wrangler mtls-certificate upload --cert pass.pem --key pass.key --name apple-pass
+  // then uncomment this with the id it prints:
+  // "mtls_certificates": [{ "binding": "APNS", "certificate_id": "<id>" }],
+
+  "vars": {
+    // the address the café's apps and wallet passes are reached at, without a trailing slash
+    "PUBLIC_URL": "http://localhost:8787",
+    // production unless .dev.vars (this computer only) says development: only that exact value turns on
+    // the console SMS and the fixed test code, so a deploy that forgets this line is still safe
+    "ENVIRONMENT": "production",
+    // twilio | unifonic | console (console only works in development)
+    "SMS_PROVIDER": "twilio",
+    // the sender shown on SMS: a Twilio number or Messaging Service SID, or a Unifonic sender ID
+    "SMS_SENDER": "",
+    // the country code a phone number typed without one belongs to
+    "COUNTRY_CODE": "962",
+    // phone numbers (E.164, comma separated) that may sign in to Admin as the owner
+    "OWNER_PHONES": "",
+    // Apple Wallet: the pass type id and team of the café's Apple developer account
+    "APPLE_PASS_TYPE_ID": "",
+    "APPLE_TEAM_ID": "",
+    // Google Wallet: the issuer id of the café's Google Wallet console
+    "GOOGLE_WALLET_ISSUER_ID": ""
+  }
+}

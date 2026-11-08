@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Marouf Staff · شاشات الفرع</title>
+    <meta name="description" content="Marouf Coffee daily operations: kitchen, cashier, waiter and customer screens." />
+    <meta name="theme-color" content="#0E0D0B" />
+    <link rel="icon" type="image/png" href="/emblem.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:opsz,wght@14..32,400..700&display=swap" />
+    <script>
+      (function () {
+        try {
+          var p = JSON.parse(localStorage.getItem('marouf.system.ui.v1') || 'null');
+          document.documentElement.setAttribute('data-theme', (p && p.theme) || 'dark');
+          var l = (p && p.lang) || 'ar';
+          document.documentElement.setAttribute('lang', l);
+          document.documentElement.setAttribute('dir', l === 'ar' ? 'rtl' : 'ltr');
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/app/main.tsx"></script>
+  </body>
+</html>
