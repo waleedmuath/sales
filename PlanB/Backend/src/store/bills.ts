@@ -67,14 +67,16 @@ export async function setSplit(env: Env, branchId: string, table: string, mode: 
   return getBill(env, branchId, table)
 }
 
-/** A guest says "I had this one" (or takes it back). Several guests may claim one item: it is shared between them. */
+/** A guest says "I had this one" (or "not mine"). Several guests may claim one item: it is shared between them. */
 export async function claimUnit(env: Env, branchId: string, table: string, member: string, unit: string, on: boolean): Promise<TableBill> {
   const bill = await getBill(env, branchId, table)
-  if (!bill.units.some(u => u.key === unit)) fail(404, 'unknown item')
+  const u = bill.units.find(x => x.key === unit) ?? fail(404, 'unknown item')
   const s = await stateOf(env, branchId, table)
-  const cur = new Set(s.claims[unit] ?? [])
+  // an item nobody touched is on whoever ordered it; the first tap starts from there
+  const cur = new Set(s.claims[unit] ?? u.claimedBy)
   if (on) cur.add(member); else cur.delete(member)
-  if (cur.size) s.claims[unit] = [...cur]; else delete s.claims[unit]
+  // an empty list is kept: "nobody has it yet" is not the same as "untouched"
+  s.claims[unit] = [...cur]
   // claiming only makes sense in the items split: the first claim switches the table to it
   if (on) s.mode = 'items'
   await batch(env, [saveState(env, branchId, table, s), bump(env, branchId)])

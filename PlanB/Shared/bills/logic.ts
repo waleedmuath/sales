@@ -7,7 +7,8 @@ import type { OrderLine, PayMethod, SystemOrder } from '../orders/types.ts'
 
     own     each guest pays what they ordered (the default: nobody has to agree on anything)
     equal   the total is shared equally between N people
-    items   each guest taps what they had; a dish two people shared is halved between them
+    items   starts as "each their own" (every item is on whoever ordered it); a guest taps to share
+            an item or to take one over, and a dish two people share is halved between them
 
   Each way gives a list of SHARES (who owes what). The waiter or the cashier takes the money share by
   share; when everything is covered the orders are marked paid. Pure functions: the Backend, the
@@ -92,7 +93,8 @@ export function billUnits(orders: readonly SystemOrder[], claims: Record<string,
         units.push({
           key, orderId: o.id, no: o.no, amount: money(l.price * factor), by: o.member ?? '',
           line: { id: l.id, ...(l.size ? { size: l.size } : {}), ...(l.milk ? { milk: l.milk } : {}), ...(l.without ? { without: l.without } : {}), ...(l.extra ? { extra: l.extra } : {}) },
-          claimedBy: claims[key] ?? []
+          // nobody touched it yet: it belongs to whoever ordered it, so the split is right without a tap
+          claimedBy: claims[key] ?? (o.member ? [o.member] : [])
         })
       }
     })

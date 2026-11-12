@@ -28,9 +28,13 @@ test('split evenly always adds up to the fils', () => {
 test('a dish two guests claimed is halved between them', () => {
   const o = { id: 'o1', table: '07', no: 1, ts: 1, cancelled: false, paid: false, member: 'A', subtotal: 6, total: 6, lines: [{ id: 'x', qty: 1, price: 4, station: 'bar' }, { id: 'y', qty: 1, price: 2, station: 'bar' }] } as unknown as SystemOrder
   const bill = computeBill({ table: '07', orders: [o], state: { ...EMPTY_STATE, mode: 'items', claims: { 'o1:0:0': ['A', 'B'] } }, payments: [], guests: [{ member: 'A', name: 'A' }, { member: 'B', name: 'B' }] })
-  assert.equal(bill.shares.find(s => s.member === 'A')!.due, 2)
+  // the cheesecake (4) is halved; the item nobody touched stays on A, who ordered it
+  assert.equal(bill.shares.find(s => s.member === 'A')!.due, 4)
   assert.equal(bill.shares.find(s => s.member === 'B')!.due, 2)
-  assert.equal(bill.shares.find(s => s.key === 'rest')!.due, 2)
+  assert.equal(bill.shares.find(s => s.key === 'rest'), undefined)
+  // an item everyone let go of is "not claimed yet"
+  const freed = computeBill({ table: '07', orders: [o], state: { ...EMPTY_STATE, mode: 'items', claims: { 'o1:1:0': [] } }, payments: [], guests: [] })
+  assert.equal(freed.shares.find(s => s.key === 'rest')!.due, 2)
 })
 
 test('four guests at one table share one bill, split it, and pay it share by share', async () => {
