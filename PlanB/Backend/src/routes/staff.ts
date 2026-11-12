@@ -25,10 +25,11 @@ import { bump, emit, getBranch, modeOf, tablesOf } from '../store/branch.ts'
 import { customerByPhone, getCustomer } from '../store/customers.ts'
 import { texts } from '../messaging/texts.ts'
 import { getIngredients, getMenu, ingredientMap, menuIndex, stockMoves, stockOf } from '../store/menu.ts'
-import { cancelOrder, createOrder, ordersBetween, screenOrders, setOrderStatus, settleOrder } from '../store/orders.ts'
+import { cancelOrder, createOrder, ordersBetween, releaseOrder, screenOrders, setOrderStatus, settleOrder } from '../store/orders.ts'
 import { audioState, audioTag, controlAudio, saveAudio } from '../store/audio.ts'
 import { closeTableStmts } from '../store/presence.ts'
 import { wasteAdvice } from '../store/waste.ts'
+import { clearBillStmts, getBill, payShare, setSplit } from '../store/bills.ts'
 import { saveUpload } from './media.ts'
 import { passChanged } from '../wallet/index.ts'
 
@@ -129,6 +130,14 @@ export function staffRoutes(r: Router<Env>) {
         lost: lost.map(x => ({ id: x.id, table: x.table_id, ts: x.ts, objects: parse<string[]>(x.objects, []), notified: !!x.notified, status: 'open' }))
       }
     })
+  })
+
+  /** A table's shared bill, split the way its guests chose, for the waiter and the cashier. */
+  r.get('/api/bill', async c => {
+    const { branchId } = await requireDevice(c)
+    const table = text(c.url.searchParams.get('table'), 16)
+    if (!(await first(c.env, 'SELECT 1 FROM branch_tables WHERE branch_id = ? AND id = ?', branchId, table))) fail(404, 'unknown table')
+    return json({ bill: await getBill(c.env, branchId, table) })
   })
 
   r.get('/api/staff', async c => {
@@ -274,6 +283,10 @@ async function applyEvent(c: Ctx<Env>, branchId: string, type: string, p: Record
       if (order.member && order.status === 'ready' && before?.status !== 'ready') c.exec.waitUntil(notifyReady(env, order.member, order.no))
       return ok({ order })
     }
+    case 'order.release': {
+      // the cashier checked a guest's order and sends it to the kitchen
+      return ok({ order: await releaseOrder(env, branchId, text(p.id, 64)) })
+    }
     case 'order.cancelled': {
       const order = await cancelOrder(env, branchId, text(p.id, 64))
       if (order.member) c.exec.waitUntil(passChanged(env, [order.member]).catch(e => console.error('pass', e)))
@@ -286,11 +299,25 @@ async function applyEvent(c: Ctx<Env>, branchId: string, type: string, p: Record
       return ok({ order: paid.order })
     }
 
+    case 'bill.split': {
+      const table = text(p.table, 16)
+      if (!(await first(env, 'SELECT 1 FROM branch_tables WHERE branch_id = ? AND id = ?', branchId, table))) fail(404, 'unknown table')
+      return ok({ bill: await setSplit(env, branchId, table, p.mode, p.people) })
+    }
+    case 'bill.pay': {
+      // one share of a table's bill, or 'all' that is left
+      const table = text(p.table, 16)
+      if (!(await first(env, 'SELECT 1 FROM branch_tables WHERE branch_id = ? AND id = ?', branchId, table))) fail(404, 'unknown table')
+      const res = await payShare(env, branchId, table, text(p.share, 80) || 'all', p.pay)
+      if (res.stamped.length) c.exec.waitUntil(passChanged(env, res.stamped).catch(e => console.error('pass', e)))
+      return ok({ bill: res.bill })
+    }
+
     case 'table.close': {
       // the guests have finished: their ordering sessions at this table end, and the next guest scans again
       const table = text(p.table, 16)
       if (!(await first(env, 'SELECT 1 FROM branch_tables WHERE branch_id = ? AND id = ?', branchId, table))) fail(404, 'unknown table')
-      await batch(env, [...closeTableStmts(env, branchId, table, 'waiter'), stmt(env, 'UPDATE occupancy SET since = NULL, empty_since = NULL WHERE branch_id = ? AND table_id = ?', branchId, table)])
+      await batch(env, [...closeTableStmts(env, branchId, table, 'waiter'), ...clearBillStmts(env, branchId, table), stmt(env, 'UPDATE occupancy SET since = NULL, empty_since = NULL WHERE branch_id = ? AND table_id = ?', branchId, table)])
       return ok()
     }
 

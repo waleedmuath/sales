@@ -52,6 +52,8 @@ export function Settings() {
           </div>
           <p className="mute small">{t('taxHint')}</p>
           <p className="mute small">{t('presenceHint')}</p>
+          <label className="check"><input type="checkbox" checked={!!draft.cashierFirst} onChange={e => set('cashierFirst', e.target.checked)} />{t('cashierFirst')}</label>
+          <p className="mute small">{t('cashierFirstHint')}</p>
           <button className="btn primary" type="button" disabled={!changed} onClick={() => setSettings(draft)}>{t('save')}</button>
         </Card>
 

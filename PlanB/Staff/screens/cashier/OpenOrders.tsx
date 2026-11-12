@@ -11,10 +11,12 @@ interface Props {
   onCancel: (id: string) => void
   /** takes the money for an order the guest placed from the table */
   onSettle: (id: string, pay: 'cash' | 'card') => void
+  /** sends a guest's order that waits for the cashier on to the kitchen */
+  onRelease: (id: string) => void
 }
 
 /** Orders still in the kitchen. Cancelling asks for a second tap so a stray touch cannot lose an order. */
-export function OpenOrders({ orders, onCancel, onSettle }: Props) {
+export function OpenOrders({ orders, onCancel, onSettle, onRelease }: Props) {
   const t = useT(S)
   const { lang } = usePrefs()
   const [confirming, setConfirming] = useState<string | null>(null)
@@ -26,7 +28,8 @@ export function OpenOrders({ orders, onCancel, onSettle }: Props) {
   }, [confirming])
 
   // open orders, and the guests' table orders that are done but not paid yet
-  const open = orders.filter(o => isOpen(o) || (!o.cancelled && !o.paid)).sort((a, b) => b.ts - a.ts)
+  // orders waiting for the cashier come first, then the newest
+  const open = orders.filter(o => isOpen(o) || (!o.cancelled && !o.paid)).sort((a, b) => Number(!!b.held) - Number(!!a.held) || b.ts - a.ts)
   if (!open.length) return <p className="cart-empty">{t('noOpen')}</p>
 
   return (
@@ -36,17 +39,23 @@ export function OpenOrders({ orders, onCancel, onSettle }: Props) {
         // once it is ready the drink exists, so only the manager's tools should undo it
         const cancellable = status !== 'ready' && isOpen(o)
         return (
-          <li key={o.id} className={`open ${status}`}>
+          <li key={o.id} className={`open ${status}${o.held ? ' held' : ''}`}>
             <div className="open-top">
               <b className="open-no">#{o.no}</b>
               <span className="open-where">{o.table === COUNTER ? t('counter') : t('table', { n: o.table })}{o.takeaway ? ` · ${t('takeaway')}` : ''}</span>
-              {status !== 'done' && <span className={`chip st ${status}`}>{t(`st_${status}`)}</span>}
+              {o.held ? <span className="chip warn">{t('held')}</span> : status !== 'done' && <span className={`chip st ${status}`}>{t(`st_${status}`)}</span>}
               {o.source === 'guest' && <span className="chip">{t('fromGuest')}</span>}
               {o.allergy && <span className="chip danger">{t('allergyOrder')}</span>}
             </div>
             <p className="open-lines">
               {o.lines.map(l => `${l.qty}× ${itemName(l.id, lang)}${milkName(l.milk, lang) ? ` (${milkName(l.milk, lang)})` : ''}`).join(' · ')}
             </p>
+            {o.note && <p className="open-lines">✎ {o.note}</p>}
+            {o.held && (
+              <div className="open-bot">
+                <button type="button" className="btn sm go" onClick={() => onRelease(o.id)}>{t('release')}</button>
+              </div>
+            )}
             <div className="open-bot">
               <b>{fmtMoney(o.total)}</b>
               {!o.paid && (

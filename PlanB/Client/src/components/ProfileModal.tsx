@@ -332,14 +332,18 @@ export const ProfileModal: React.FC = () => {
                 <div className="pg-text" role="status" aria-live="polite">
                   {activeOrder && <small className="pg-no">{t('orderNo', { n: activeOrder.no })}</small>}
                   <b className="pg-status">
-                    {pagerStatus === 'received'
+                    {activeOrder?.held
+                      ? t('stHeld')
+                      : pagerStatus === 'received'
                       ? t('stReceived')
                       : pagerStatus === 'preparing'
                         ? t('stPreparing')
                         : t('stReady')}
                   </b>
                   <span className="pg-sub">
-                    {pagerStatus === 'received'
+                    {activeOrder?.held
+                      ? t('subHeld')
+                      : pagerStatus === 'received'
                       ? t('subReceived')
                       : pagerStatus === 'preparing'
                         ? t('subPreparing')

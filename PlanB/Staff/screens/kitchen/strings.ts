@@ -27,6 +27,7 @@ export const S = {
   allStations: ['كل الأقسام', 'All stations'],
   fromGuest: ['من الطاولة', 'From the table'],
   allergyOrder: ['طلب حساسية', 'Allergy order'],
+  allergySevere: ['حساسية شديدة: أدوات نظيفة ومنفصلة', 'SEVERE allergy: clean, separate tools'],
   cleanTools: ['حضّره بأدوات نظيفة وعلى سطح منفصل، ولا تستخدم ما لمس المكونات المذكورة', 'Prepare with clean tools on a separate surface; nothing that touched the listed allergens'],
   mayContain: ['قد يحتوي: {list}', 'May contain: {list}'],
   otherStations: ['أجزاء أخرى من الطلب في {n} قسم آخر', 'Other parts of this order are at {n} other station(s)'],

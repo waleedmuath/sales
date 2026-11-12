@@ -16,6 +16,7 @@ import { menuFor } from '../store/menu.ts'
 import { cancelOrder, createOrder, etaMinutes, memberOrders, orderRow, setOrderStatus, toOrder } from '../store/orders.ts'
 import { joinTable, MAX_UNPAID, requireTableSession, unpaidOf } from '../store/presence.ts'
 import { walletLinks, walletReady } from '../wallet/index.ts'
+import { claimUnit, getBill, requestBill, setSplit } from '../store/bills.ts'
 
 /* What the guest's app (Client) asks for: the menu, their account, their orders, the table, the table session. */
 
@@ -115,6 +116,41 @@ export function guestRoutes(r: Router<Env>) {
       ])
     }
     return json({ ok: true, already: !!already })
+  })
+
+  /**
+   * The table's shared bill: every guest who scanned this table sees its unpaid orders, how it is split
+   * and what their own share is. Only from a live table session, so a stranger with the link sees nothing.
+   */
+  r.get('/api/table/bill', async c => {
+    const member = await requireCustomer(c)
+    const branch = await getBranch(c.env, text(c.url.searchParams.get('b'), 40))
+    const table = text(c.url.searchParams.get('t'), 16)
+    if (!isTableId(table)) fail(400, 'unknown table')
+    await requireTableSession(c.env, member, branch.id, table)
+    return json({ me: member, bill: await getBill(c.env, branch.id, table) })
+  })
+
+  /** A guest changes the split, claims an item they had, or asks for the bill (cash or card). */
+  r.post('/api/table/bill', async c => {
+    const member = await requireCustomer(c)
+    const body = await readJson(c.req)
+    const branch = await getBranch(c.env, text(body.b, 40))
+    const table = text(body.t, 16)
+    if (!isTableId(table)) fail(400, 'unknown table')
+    await requireTableSession(c.env, member, branch.id, table)
+    await limit(c.env, `bill:${branch.id}:${table}:${member}`, 120, 10 * 60_000)
+    let bill
+    if (body.claim && typeof body.claim === 'object') {
+      const cl = body.claim as Record<string, unknown>
+      bill = await claimUnit(c.env, branch.id, table, member, text(cl.unit, 120), cl.on !== false)
+    } else if (body.request === 'cash' || body.request === 'card') {
+      const me = await getCustomer(c.env, member)
+      bill = await requestBill(c.env, branch.id, table, member, me.name, body.request)
+    } else {
+      bill = await setSplit(c.env, branch.id, table, body.mode, body.people)
+    }
+    return json({ ok: true, me: member, bill })
   })
 
   /* ---------- the signed-in guest ---------- */

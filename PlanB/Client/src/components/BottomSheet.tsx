@@ -12,6 +12,7 @@ import { WalletSheet } from './sheets/WalletSheet';
 import { GamesSheet } from './sheets/GamesSheet';
 import { LoginSheet } from './sheets/LoginSheet';
 import { RateSheet } from './sheets/RateSheet';
+import { TableBillSheet } from './sheets/TableBillSheet';
 import { MatchGame } from './games/MatchGame';
 import { CatchGame } from './games/CatchGame';
 import { SudokuGame } from './games/SudokuGame';
@@ -28,7 +29,8 @@ const TITLES: Partial<Record<SheetType, string>> = {
   catch: 'gCatch',
   sudoku: 'gSudoku',
   login: 'loginTitle',
-  rate: 'rateTitle'
+  rate: 'rateTitle',
+  bill: 'billTitle'
 };
 
 const SLIDE_MS = 480;
@@ -227,6 +229,7 @@ export const BottomSheet: React.FC = () => {
           {sheet === 'sudoku' && <SudokuGame />}
           {sheet === 'login' && <LoginSheet />}
           {sheet === 'rate' && <RateSheet />}
+          {sheet === 'bill' && <TableBillSheet />}
         </div>
       </section>
     </>

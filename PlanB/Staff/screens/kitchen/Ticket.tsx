@@ -39,7 +39,7 @@ export function Ticket({ order, station, status, now, mode, onMove }: Props) {
     <article className={`ticket ${urgency({ ...order, status }, now, mode)}${fresh ? ' fresh' : ''}${alert ? ' allergy' : ''}`}>
       {alert && (
         <div className="ticket-allergy" role="alert">
-          <b>{t('allergyOrder')}</b>
+          <b>{order.allergy!.severe?.length ? t('allergySevere') : t('allergyOrder')}</b>
           <span>{t('allergy', { list: order.allergy!.allergens.map(a => allergenLabel(a, lang)).join(sep) })}</span>
           <small>{t('cleanTools')}</small>
         </div>

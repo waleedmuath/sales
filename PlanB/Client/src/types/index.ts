@@ -15,7 +15,13 @@ export interface UserProfile {
   phone: string;
   birthday: string;
   allergies: string[];
+  /** of the allergies, the dangerous ones */
+  severe: string[];
   diets: string[];
+  /** ingredient ids the guest does not like */
+  dislikes: string[];
+  /** a standing note for the kitchen */
+  note: string;
   /** the menu hides what clashes, or only warns */
   filter: 'warn' | 'hide';
   milk: string;
@@ -43,6 +49,7 @@ export type SheetType =
   | 'catch'
   | 'sudoku'
   | 'login'
-  | 'rate';
+  | 'rate'
+  | 'bill';
 
 export type PagerStatus = 'received' | 'preparing' | 'ready' | 'done';

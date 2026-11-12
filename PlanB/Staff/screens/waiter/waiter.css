@@ -58,3 +58,21 @@
 .qi.pay { border-color: var(--warn); }
 .qi-total { font-family: var(--f-mono); font-size: 18px; color: var(--ink) !important; }
 .btn.danger { background: var(--danger); color: #fff; }
+
+/* the shared table bill */
+.qi.bill { border-color: var(--gold); gap: 10px; }
+.qi.bill .qi-t { font-size: 18px; color: var(--ink); }
+.bill-req { margin: 0; padding: 8px 10px; border-radius: var(--r-ctl); background: var(--warn-soft); color: var(--warn) !important; font-size: 14px !important; }
+.bill-seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: var(--r-ctl); background: var(--fill); }
+.bill-seg button { min-height: 38px; border: 0; border-radius: calc(var(--r-ctl) - 4px); background: transparent; color: var(--ink-2); font-weight: 700; font-size: 14px; cursor: pointer; }
+.bill-seg button.on { background: var(--surface); color: var(--ink); box-shadow: var(--shadow); }
+.bill-people { display: flex; align-items: center; justify-content: center; gap: 14px; font-weight: 700; }
+.bill-people .btn { min-width: 44px; font-size: 20px; }
+.bill-shares { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.bill-shares > li { display: flex; flex-direction: column; gap: 6px; padding: 10px; border-radius: var(--r-ctl); background: var(--surface-2); }
+.bill-shares > li.done { opacity: .6; }
+.bill-shares small { color: var(--ink-2); font-weight: 600; }
+.bs-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.bs-amt { font-family: var(--f-mono); font-weight: 700; direction: ltr; }
+.bill-all { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--sep); font-weight: 700; }
+.qi.bill .qi-top b { font-family: inherit; letter-spacing: 0; font-size: 18px; }

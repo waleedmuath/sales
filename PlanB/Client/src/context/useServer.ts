@@ -9,6 +9,7 @@ import { CART_KEY } from '../constants/cafe';
 import { api, ApiError, getToken, setToken } from '../services/api';
 import { storage } from '../services/storage';
 import type { UserProfile } from '../types';
+import type { TableBill } from '@shared/bills/logic.ts';
 
 /*
   Everything the guest's app knows from the Backend: the branch and table it was opened at (an NFC
@@ -93,7 +94,7 @@ const DEFAULT_CONFIG: PublicConfig = {
 };
 
 const toProfile = (c: Customer | null): UserProfile => ({
-  name: c?.name ?? '', phone: c?.phone ?? '', birthday: c?.birthday ?? '', allergies: c?.allergies ?? [], diets: c?.diets ?? [],
+  name: c?.name ?? '', phone: c?.phone ?? '', birthday: c?.birthday ?? '', allergies: c?.allergies ?? [], severe: c?.severe ?? [], diets: c?.diets ?? [], dislikes: c?.dislikes ?? [], note: c?.note ?? '',
   filter: c?.filter ?? 'warn', milk: c?.milk ?? 'whole', sweet: c?.sweet ?? 'regular', marketing: c?.marketing ?? false
 });
 
@@ -308,6 +309,28 @@ export function useServer(lang: 'ar' | 'en') {
     } catch (e) { ended(e); throw e; }
   }, [config?.branch, tableNumber, ended]);
 
+  /* ---------- the table's shared bill ---------- */
+
+  const billPath = useCallback(() => {
+    if (!config?.branch || !tableNumber) throw new ApiError(0, { error: 'no table' });
+    return { b: config.branch.id, t: tableNumber };
+  }, [config?.branch, tableNumber]);
+
+  /** The table's bill: everyone's unpaid orders at this table, the split, and each share. */
+  const loadBill = useCallback(async () => {
+    const { b, t } = billPath();
+    try {
+      return await api<{ me: string; bill: TableBill }>(`/api/table/bill?b=${encodeURIComponent(b)}&t=${encodeURIComponent(t)}`);
+    } catch (e) { ended(e); throw e; }
+  }, [billPath, ended]);
+
+  /** Changes the split ({mode} or {people}), claims an item ({claim}) or asks for the bill ({request: 'cash' | 'card'}). */
+  const updateBill = useCallback(async (change: { mode?: string; people?: number; claim?: { unit: string; on: boolean }; request?: 'cash' | 'card' }) => {
+    try {
+      return await api<{ me: string; bill: TableBill }>('/api/table/bill', { body: { ...billPath(), ...change } });
+    } catch (e) { ended(e); throw e; }
+  }, [billPath, ended]);
+
   /** The guest changes their mind before the kitchen starts. */
   const cancelOrder = useCallback(async (id: string) => {
     await api(`/api/me/orders/${encodeURIComponent(id)}/cancel`, { body: {} });
@@ -323,7 +346,7 @@ export function useServer(lang: 'ar' | 'en') {
     signedIn, customer, profile: toProfile(customer), card, wallet,
     orders, toRate, history, loadHistory,
     requestCode, verifyCode, register, signOut, saveProfile, signInWithToken: afterSignIn,
-    cart, setCart, placeOrder, collected, cancelOrder, rate, requestService, sendFeedback,
+    cart, setCart, placeOrder, collected, cancelOrder, rate, requestService, sendFeedback, loadBill, updateBill,
     presence, away, join
   };
 }

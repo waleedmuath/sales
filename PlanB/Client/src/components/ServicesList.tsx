@@ -18,6 +18,8 @@ export const ServicesList: React.FC = () => {
     buzz(8, prefs.vib);
     // a guest who is not at the table (or not signed in) is sent to confirm that first
     if (server.presence !== 'ok') { await confirmHere(); return; }
+    // the bill opens the table's shared bill: the guests split it there and each asks for theirs
+    if (kind === 'bill') { openSheet('bill'); return; }
     setAsked(kind);
     try {
       const r = await server.requestService(kind);

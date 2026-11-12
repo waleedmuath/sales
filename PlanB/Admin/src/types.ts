@@ -68,6 +68,8 @@ export interface Settings {
   idleOrders: number
   presenceRadius: number
   tableSessionMinutes: number
+  /** a guest's table order waits for the cashier to send it to the kitchen */
+  cashierFirst?: boolean
   nearbyAr: string
   nearbyEn: string
 }

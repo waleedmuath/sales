@@ -817,3 +817,56 @@ body:has(#intro:not(.release)) .banner, body:has(#intro:not(.release)) .avatar, 
 .presence{ display:flex; align-items:center; justify-content:space-between; gap:10px; margin:0 0 12px; padding:10px 12px; border-radius:14px; background:var(--surface); box-shadow:var(--shadow-cell); font:500 14px/1.4 var(--f-sans); }
 .presence .btn{ flex:none; }
 .pg-pay{ margin:10px 0 0; font:600 13.5px/1.4 var(--f-sans); opacity:.85; text-align:center; }
+.cm-auto{ color:#2e7d4f; font-weight:600; }
+
+/* ---------- the table's shared bill ---------- */
+.tb-hero{ display:grid; justify-items:center; gap:4px; padding:18px 16px; border-radius:var(--r-group); background:linear-gradient(160deg, var(--gold-hi), var(--gold-lo)); color:var(--on-gold); text-align:center; }
+.tb-cap{ font-size:13px; font-weight:500; opacity:.85; }
+.tb-amt{ font-size:38px; font-weight:700; letter-spacing:-.02em; direction:ltr; }
+.tb-sub{ font-size:13px; opacity:.9; }
+.tb-people{ display:flex; align-items:center; justify-content:center; gap:18px; margin-top:12px; font-weight:600; }
+.tb-people .round-btn{ width:40px; height:40px; font-size:22px; color:var(--ink); }
+.tb-units, .tb-shares{ list-style:none; margin:0; padding:0; }
+.tb-units li + li, .tb-shares li + li{ border-top:1px solid var(--fill); }
+.tb-unit{ display:flex; align-items:center; gap:12px; width:100%; min-height:58px; padding:8px 14px; border:0; background:transparent; color:var(--ink); font:inherit; text-align:start; cursor:pointer; }
+.tb-unit.on{ background:var(--gold-soft); }
+.tb-check{ flex:none; width:24px; height:24px; border-radius:50%; border:2px solid var(--ink-3); display:grid; place-items:center; font-size:14px; font-weight:700; color:var(--on-gold); }
+.tb-unit.on .tb-check{ background:var(--gold); border-color:var(--gold); }
+.tb-u-text{ flex:1; min-width:0; display:grid; gap:2px; }
+.tb-u-name{ font-size:15px; font-weight:600; }
+.tb-u-by{ font-size:12px; color:var(--ink-2); }
+.tb-who{ display:flex; }
+.tb-who i{ width:24px; height:24px; margin-inline-start:-6px; border-radius:50%; border:2px solid var(--surface); background:var(--fill); color:var(--ink-2); font-style:normal; font-size:11px; font-weight:700; display:grid; place-items:center; }
+.tb-who i.me{ background:var(--gold); color:var(--on-gold); }
+.tb-u-amt{ font-size:14px; font-weight:600; direction:ltr; min-width:64px; text-align:end; }
+.tb-shares li{ display:flex; align-items:center; gap:12px; min-height:54px; padding:8px 14px; }
+.tb-shares li.mine{ background:var(--gold-soft); }
+.tb-shares li.paid{ opacity:.55; }
+.tb-av{ flex:none; width:32px; height:32px; border-radius:50%; display:grid; place-items:center; background:var(--fill); color:var(--ink-2); font-size:13px; font-weight:700; }
+.tb-shares li.mine .tb-av{ background:var(--gold); color:var(--on-gold); }
+.tb-s-name{ flex:1; font-weight:600; }
+.tb-s-name small{ font-weight:400; color:var(--ink-2); }
+.tb-s-amt{ font-weight:700; direction:ltr; }
+.tb-shares li.paid .tb-s-amt{ color:var(--ok); }
+
+/* ---------- allergies & preferences ---------- */
+.al-ticket{ display:grid; gap:8px; padding:14px 16px; border-radius:var(--r-group); background:var(--surface); border:1.5px dashed var(--gold); }
+.al-ticket-h{ font-size:12px; font-weight:600; letter-spacing:.03em; color:var(--gold-ink); }
+.al-ticket-empty{ font-size:14px; color:var(--ink-2); }
+.al-tags{ display:flex; flex-wrap:wrap; gap:6px; }
+.al-tag{ padding:4px 10px; border-radius:99px; background:var(--fill); color:var(--ink); font-size:13px; font-weight:500; }
+.al-tag.sev{ background:var(--danger); color:#fff; font-weight:700; }
+.al-tag.mild{ background:var(--danger-soft); color:var(--danger); }
+.al-tag.note{ background:var(--gold-soft); color:var(--gold-ink); }
+.al-row{ display:flex; align-items:center; gap:12px; min-height:54px; padding:6px 12px 6px 16px; }
+.al-row + .al-row{ border-top:1px solid var(--fill); }
+.al-name{ flex:1; min-width:0; font-size:15px; }
+.al-seg{ flex:none; width:180px; }
+.al-row.lv-severe .al-name{ color:var(--danger); font-weight:600; }
+.al-row.lv-severe .seg-ind{ background:var(--danger); }
+.al-row.lv-severe .seg-btn[aria-checked="true"]{ color:#fff; }
+.al-chips{ display:flex; flex-wrap:wrap; gap:8px; }
+.al-chip{ min-height:36px; padding:0 14px; border:1.5px solid var(--fill); border-radius:99px; background:var(--surface); color:var(--ink); font:inherit; font-size:14px; cursor:pointer; }
+.al-chip.on{ border-color:var(--ink); background:var(--ink); color:var(--bg); text-decoration:line-through; }
+.al-note{ width:100%; min-height:52px; padding:0 16px; border:0; background:transparent; color:var(--ink); font:inherit; font-size:15px; box-sizing:border-box; }
+.al-note:focus{ outline:none; }

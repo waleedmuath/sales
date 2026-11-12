@@ -55,6 +55,8 @@ export const S = {
   soldOutNow: ['صنف في الطلب خلص للتو. أزله وأرسل من جديد.', 'An item in the order just ran out. Remove it and send again.'],
   unpaid: ['غير مدفوع', 'Unpaid'],
   fromGuest: ['من الطاولة', 'From the table'],
+  held: ['بانتظار الكاشير', 'Waiting for you'],
+  release: ['أرسل إلى المطبخ', 'Send to the kitchen'],
   payCash: ['دفع نقداً', 'Paid cash'],
   payCard: ['دفع بطاقة', 'Paid card'],
   allergyOrder: ['طلب حساسية', 'Allergy order'],
