@@ -9,8 +9,14 @@ export interface Customer {
   birthday?: string
   /** allergen ids, the same ids the menu uses (dairy, treenuts, ...) */
   allergies: string[]
+  /** of `allergies`, the ones that are dangerous: always hidden from the menu, a "severe" red ticket in the kitchen */
+  severe: string[]
   /** diet ids (vegetarian, vegan, halal) */
   diets: string[]
+  /** ingredient ids the guest does not like: the menu leaves them out of a dish by itself, where the recipe allows */
+  dislikes: string[]
+  /** a standing note the kitchen gets with every order of this guest ("sauce on the side") */
+  note?: string
   /** the menu hides what clashes with the allergies and diets, or only warns */
   filter: 'warn' | 'hide'
   milk?: string
@@ -31,12 +37,14 @@ export interface Customer {
 }
 
 /** What the guest may edit about themselves. */
-export type ProfileInput = Partial<Pick<Customer, 'name' | 'birthday' | 'allergies' | 'diets' | 'filter' | 'milk' | 'sweet' | 'marketing' | 'lang'>>
+export type ProfileInput = Partial<Pick<Customer, 'name' | 'birthday' | 'allergies' | 'severe' | 'diets' | 'dislikes' | 'note' | 'filter' | 'milk' | 'sweet' | 'marketing' | 'lang'>>
 
 /** What an order remembers of its guest, frozen when the order is placed so the kitchen always sees the same thing. */
 export interface Guest {
   name: string
   allergies: string[]
+  /** the allergies that are dangerous */
+  severe?: string[]
   milk?: string
   sweet?: string
 }

@@ -315,19 +315,23 @@ export const DetailsPage: React.FC<{
   index: number;
   /** what the guest must avoid; the page warns about what the item contains or may carry */
   allergies: string[];
+  /** ingredients the guest does not like: left out by themselves where the recipe allows */
+  dislikes?: string[];
   milk0: string;
   ingName: (id: string) => string;
   allergenName: (id: string) => string;
   milks: { id: string; label: string }[];
   onSize: (size: Size) => void;
   onAdd: (choice: Choice) => void;
-}> = ({ stage, ar, kind, index, allergies, milk0, ingName, allergenName, milks, onSize, onAdd }) => {
+}> = ({ stage, ar, kind, index, allergies, dislikes = [], milk0, ingName, allergenName, milks, onSize, onAdd }) => {
   const isCoffee = kind === 'coffee';
   const [size, setSize] = useState<Size>(() => (isCoffee ? baseSize(index) : 'M'));
   const it = itemsOf(kind)[index];
   const item = it.item;
   const [milk, setMilk] = useState(item.milk ? milk0 : '');
-  const [without, setWithout] = useState<string[]>([]);
+  // what the guest said they do not like is already taken out; they can put it back with one tap
+  const autoOut = (item.recipe ?? []).filter(r => r.removable && dislikes.includes(r.ing)).map(r => r.ing);
+  const [without, setWithout] = useState<string[]>(autoOut);
   const [extra, setExtra] = useState<string[]>([]);
   const { W, Hs, H } = stage;
   const half = Hs / 2;
@@ -350,6 +354,7 @@ export const DetailsPage: React.FC<{
         <p className="cm-d-desc" dir="auto">{itemDesc(kind, index, ar)}</p>
         {hit.contains.length > 0 && <p className="cm-warn" role="alert" dir="auto">⚠ {ar ? 'يحتوي على ما عندك حساسية منه: ' : 'Contains what you are allergic to: '}{hit.contains.map(allergenName).join(sep)}</p>}
         {hit.may.length > 0 && <p className="cm-warn may" role="alert" dir="auto">⚠ {ar ? 'يُحضَّر على نفس السطح مع: ' : 'Prepared on the same surface as: '}{hit.may.map(allergenName).join(sep)}</p>}
+        {autoOut.length > 0 && <p className="cm-parts cm-auto" dir="auto">✓ {ar ? 'أزلنا ' : 'We left out '}{autoOut.map(ingName).join(sep)}{ar ? ' حسب تفضيلاتك' : ' (your preferences)'}</p>}
         {(item.recipe?.length ?? 0) > 0 && <p className="cm-parts" dir="auto">{ar ? 'المكونات: ' : 'Made with: '}{item.recipe!.map(r => ingName(r.ing)).join(sep)}</p>}
         <div className="cm-grow" />
         <div className="cm-d-price">{euro(price)}</div>

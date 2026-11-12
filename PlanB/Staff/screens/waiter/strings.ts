@@ -45,5 +45,21 @@ export const S = {
   closeTable: ['إغلاق الطاولة', 'Close the table'],
   closeConfirm: ['أغلق الطاولة', 'Close the table'],
   closeUnpaid: ['تنبيه: {n} طلب لم يُدفع بعد على هذه الطاولة', 'Careful: {n} order(s) at this table are not paid yet'],
-  cancel: ['إلغاء', 'Cancel']
+  cancel: ['إلغاء', 'Cancel'],
+  openBill: ['افتح حساب الطاولة', 'Open the table bill'],
+  billTitle: ['حساب الطاولة', 'Table bill'],
+  billOrders: ['{n} طلب', '{n} order(s)'],
+  billSplit: ['طريقة التقسيم', 'How it is split'],
+  split_own: ['كل واحد طلبه', 'Each their own'],
+  split_equal: ['بالتساوي', 'Equally'],
+  split_items: ['حسب الأصناف', 'By items'],
+  billPeople: ['{n} أشخاص', '{n} people'],
+  billPerson: ['شخص {n}', 'Person {n}'],
+  billRest: ['لم يحدده أحد بعد', 'Not claimed yet'],
+  billStaff: ['طلبات بلا اسم', 'Orders without a name'],
+  billPart: ['دفع {paid} من {due}', 'Paid {paid} of {due}'],
+  billAll: ['الطاولة كلها: {amt}', 'Whole table: {amt}'],
+  billAsked: ['{name} طلب الحساب ({how})', '{name} asked for the bill ({how})'],
+  byCash: ['نقداً', 'cash'],
+  byCard: ['بطاقة', 'card']
 } as const

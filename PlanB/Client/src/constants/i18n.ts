@@ -140,7 +140,21 @@ export const I18N: Record<'en' | 'ar', Record<string, string>> = {
     payWaiter: 'The waiter will come to table {n} to collect payment',
     payAtCounter: 'Pay at the counter when you collect it',
     cancelOrder: 'Cancel the order',
-    orderCancelled: 'Order cancelled'
+    orderCancelled: 'Order cancelled',
+    stHeld: 'With the cashier', subHeld: 'The cashier checks your order and sends it to the kitchen',
+    billTitle: 'Table bill', billLoading: 'Loading the table bill…', billErr: 'The bill could not load. Make sure you are at the table.', billEmpty: 'Nothing on this table yet.',
+    billYours: 'Your share', billEach: 'Each person pays', billTable: 'Table total {total} · {n} at the table', billPaidSoFar: '{amt} paid',
+    billHow: 'How do you split it?', split_own: 'Each their own', split_equal: 'Equally', split_items: 'By items',
+    splitHint_own: 'Each person pays for what they ordered from their own phone.',
+    splitHint_equal: 'The total is shared equally. Set how many people are paying.',
+    splitHint_items: 'Each item is already on whoever ordered it. Tap an item to share it or take it over; a shared item is split between you.',
+    billPeople: '{n} people', billFewer: 'Fewer people', billMore: 'More people', billTap: 'Items and who has them', billOrderedBy: 'ordered by {name}',
+    billShares: 'Who pays what', billMe: 'You', billRest: 'Not claimed yet', billStaff: 'Ordered with the waiter', billPerson: 'Person {n}', billItems: '{n} items', billPaid: 'Paid',
+    billPayHow: 'How will you pay?', payCard: 'Card (Visa)', payCash: 'Cash',
+    billAsk: 'Ask for my bill · {amt}', billAsked: 'The waiter is coming with the bill', billAskedBtn: 'Bill asked for · {how}',
+    alSevere: 'Severe', alMild: 'Mild', alOff: 'No', alHowBad: 'Mild: we warn you and tell the kitchen. Severe: always hidden from the menu, and the kitchen uses clean, separate tools.',
+    dislikesTitle: 'Things I do not like', dislikesHint: 'We take them out of a dish for you when the recipe allows it.', noteTitle: 'A note for every order', notePh: 'e.g. sauce on the side, extra hot',
+    kitchenSees: 'What the kitchen sees with your order', kitchenNothing: 'Nothing yet. Pick what applies to you.'
   },
   ar: {
     brand: 'بن معروف', tagline: 'قهوة فاخرة، مخبوزات وشوكولاتة', myProfile: 'ملفي',
@@ -282,6 +296,20 @@ export const I18N: Record<'en' | 'ar', Record<string, string>> = {
     payWaiter: 'سيأتي النادل إلى الطاولة {n} ليحصّل الدفع',
     payAtCounter: 'ادفع عند الكاشير حين تستلمه',
     cancelOrder: 'إلغاء الطلب',
-    orderCancelled: 'أُلغي الطلب'
+    orderCancelled: 'أُلغي الطلب',
+    stHeld: 'طلبك عند الكاشير', subHeld: 'الكاشير يراجع طلبك ويرسله إلى المطبخ',
+    billTitle: 'حساب الطاولة', billLoading: 'جارٍ تحميل حساب الطاولة…', billErr: 'تعذّر تحميل الحساب. تأكد أنك على الطاولة.', billEmpty: 'لا يوجد شيء على هذه الطاولة بعد.',
+    billYours: 'حصتك', billEach: 'كل شخص يدفع', billTable: 'مجموع الطاولة {total} · على الطاولة: {n}', billPaidSoFar: 'دُفع {amt}',
+    billHow: 'كيف تقسمون الحساب؟', split_own: 'كل واحد طلبه', split_equal: 'بالتساوي', split_items: 'حسب الأصناف',
+    splitHint_own: 'كل شخص يدفع ما طلبه من جواله.',
+    splitHint_equal: 'المجموع يُقسم بالتساوي. حدّد كم شخصاً سيدفع.',
+    splitHint_items: 'كل صنف محسوب تلقائياً على من طلبه. اضغط على صنف لتشارك فيه أو تأخذه عليك، والصنف المشترك يُقسم بينكم.',
+    billPeople: 'عدد الأشخاص: {n}', billFewer: 'أقل', billMore: 'أكثر', billTap: 'الأصناف ومن عليه كل واحد', billOrderedBy: 'طلبه {name}',
+    billShares: 'مين يدفع كم', billMe: 'أنت', billRest: 'لم يحدده أحد بعد', billStaff: 'طلب عن طريق النادل', billPerson: 'شخص {n}', billItems: 'أصناف: {n}', billPaid: 'مدفوع',
+    billPayHow: 'كيف ستدفع؟', payCard: 'بطاقة (فيزا)', payCash: 'نقداً',
+    billAsk: 'اطلب حسابي · {amt}', billAsked: 'النادل في الطريق بالحساب', billAskedBtn: 'طلبت الحساب · {how}',
+    alSevere: 'شديدة', alMild: 'خفيفة', alOff: 'لا', alHowBad: 'خفيفة: ننبهك ونبلغ المطبخ. شديدة: تُخفى دائماً من القائمة ويستعمل المطبخ أدوات نظيفة ومنفصلة.',
+    dislikesTitle: 'أشياء لا أحبها', dislikesHint: 'نزيلها لك من الطبق تلقائياً إذا كانت الوصفة تسمح.', noteTitle: 'ملاحظة مع كل طلب', notePh: 'مثلاً: الصوص على جنب، ساخن جداً',
+    kitchenSees: 'ما يراه المطبخ مع طلبك', kitchenNothing: 'لا شيء بعد. اختر ما ينطبق عليك.'
   }
 };

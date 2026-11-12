@@ -14,6 +14,7 @@ import { usePrefs, useT } from '../../shared/prefs-context'
 import { useNow } from '../../shared/useNow'
 import { useOps } from '../../shared/useOps'
 import { S } from './strings'
+import { TableBill } from './TableBill'
 import './waiter.css'
 
 const MUTE_KEY = 'marouf.system.waiter.muted'
@@ -80,7 +81,8 @@ export function Waiter() {
   const here = (table: string) => !sel || table === sel
   const queueCalls = calls.filter(c => here(c.table)).sort((a, b) => a.ts - b.ts)
   // orders to be paid at the table, oldest first
-  const toPay = orders.filter(o => !o.cancelled && !o.paid && o.table !== COUNTER && here(o.table)).sort((a, b) => a.ts - b.ts)
+  // with a table open, its shared bill (split by the guests) replaces the order-by-order list
+  const toPay = orders.filter(o => !o.cancelled && !o.paid && o.table !== COUNTER && here(o.table) && !sel).sort((a, b) => a.ts - b.ts)
   const queueOrders = orders
     .filter(o => isOpen(o) && o.table !== COUNTER && here(o.table))
     .sort((a, b) => rank[a.status] - rank[b.status] || a.ts - b.ts)
@@ -134,11 +136,14 @@ export function Waiter() {
                   : <button type="button" className="btn ghost" onClick={() => setClosing(selected.table)}>{t('closeTable')}</button>}
               </li>
             )}
+            {selected && selected.unpaid.length > 0 && <TableBill key={selected.table} table={selected.table} onChange={() => { void refresh() }} />}
             {queueCalls.map(c => (
               <li key={`call-${c.table}-${c.kind}`} className={`qi call ${c.kind}`}>
                 <div className="qi-top"><b>{t('table', { n: c.table })}</b><span className="qi-t">{clock(now - c.ts)}</span></div>
                 <p>{t(`call_${c.kind}`)}</p>
-                <button type="button" className="btn go" onClick={() => { void answer(c.table, c.kind) }}>{t('answered')}</button>
+                {c.kind === 'bill' && sel !== c.table
+                  ? <button type="button" className="btn go" onClick={() => setSel(c.table)}>{t('openBill')}</button>
+                  : <button type="button" className="btn go" onClick={() => { void answer(c.table, c.kind) }}>{t('answered')}</button>}
               </li>
             ))}
             {toPay.map(o => (

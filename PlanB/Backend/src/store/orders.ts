@@ -18,6 +18,7 @@ export interface OrderRow {
   cancelled: number; source: string; lines: string; pay: string | null; paid: number; note: string | null; member_id: string | null
   guest: string | null; allergy: string | null; subtotal: number; discount: number; discount_reason: string | null; tax: number; total: number
   usage: string | null; cost: number; costed: number; pointed: number; rewarded: number; ready_ts: number | null; done_ts: number | null
+  held?: number
 }
 
 export function toOrder(r: OrderRow): SystemOrder {
@@ -25,7 +26,7 @@ export function toOrder(r: OrderRow): SystemOrder {
     id: r.id, branchId: r.branch_id, no: r.no, ts: r.ts, table: r.table_id, takeaway: !!r.takeaway, status: r.status as OrderStatus,
     stations: parse<Record<string, OrderStatus>>(r.stations, {}), source: r.source as OrderSource, lines: parse<OrderLine[]>(r.lines, []),
     subtotal: r.subtotal, tax: r.tax, total: r.total, cost: r.cost, costed: !!r.costed,
-    ...(r.cancelled ? { cancelled: true } : {}), ...(r.pay ? { pay: r.pay as 'cash' | 'card' } : {}), ...(r.paid ? { paid: true } : {}),
+    ...(r.cancelled ? { cancelled: true } : {}), ...(r.held ? { held: true } : {}), ...(r.pay ? { pay: r.pay as 'cash' | 'card' } : {}), ...(r.paid ? { paid: true } : {}),
     ...(r.note ? { note: r.note } : {}), ...(r.member_id ? { member: r.member_id } : {}), ...(r.guest ? { guest: parse(r.guest, undefined) } : {}),
     ...(r.allergy ? { allergy: parse<AllergyAlert | undefined>(r.allergy, undefined) } : {}),
     ...(r.discount ? { discount: r.discount, ...(r.discount_reason ? { discountReason: r.discount_reason } : {}) } : {}),
@@ -79,6 +80,8 @@ async function priceLines(env: Env, branchId: string, raw: unknown, member: Cust
     }
   }
   if (gone.length) fail(409, 'sold out', { items: gone })
+  const severe = (member?.severe ?? []).filter(a => allergy.allergens.includes(a))
+  if (severe.length) allergy.severe = severe
   return { lines, usage, cost: costOf(usage, ingredients), costed, allergy: allergy.allergens.length ? allergy : null, menu }
 }
 
@@ -120,17 +123,22 @@ export async function createOrder(env: Env, branchId: string, raw: Record<string
   const pay = input.pay === 'cash' || input.pay === 'card' ? input.pay : null
   // a stamp is given when the money is: an order the till or the waiter rang up is paid now, a guest's own order when the waiter collects it
   const earnsNow = !!member && !!pay
-  const note = text(input.note, 200) || null
+  // the guest's standing note ("sauce on the side") goes with every order they place themselves
+  const standing = source === 'guest' && member?.note ? member.note : ''
+  const typed = text(input.note, 200)
+  const note = [typed, standing && !typed.includes(standing) ? standing : ''].filter(Boolean).join(' · ') || null
+  // the owner's "cashier first": a guest's own order waits for the cashier before the kitchen sees it
+  const held = source === 'guest' && settings.cashierFirst ? 1 : 0
 
   await batch(env, [
     stmt(env, `INSERT INTO orders (id, branch_id, no, ts, table_id, takeaway, status, stations, source, lines, pay, paid, note, member_id, guest, allergy,
-      subtotal, discount, discount_reason, tax, total, usage, cost, costed, pointed, rewarded) VALUES (?, ?, ?, ?, ?, ?, 'received', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      subtotal, discount, discount_reason, tax, total, usage, cost, costed, pointed, rewarded, held) VALUES (?, ?, ?, ?, ?, ?, 'received', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id, branchId, no, now, table, input.takeaway === true || table === COUNTER && source === 'guest' ? 1 : 0, JSON.stringify(stations), source, JSON.stringify(lines),
       pay, pay ? 1 : 0, note, member?.id ?? null, member ? JSON.stringify(guestOf(member)) : null, allergy ? JSON.stringify(allergy) : null,
-      subtotal, discount, rewarded ? 'reward' : null, taxAmount, total, JSON.stringify(usage), cost, costed ? 1 : 0, earnsNow ? 1 : 0, rewarded ? 1 : 0),
+      subtotal, discount, rewarded ? 'reward' : null, taxAmount, total, JSON.stringify(usage), cost, costed ? 1 : 0, earnsNow ? 1 : 0, rewarded ? 1 : 0, held),
     ...stockMoves(env, branchId, usage, -1, 'order', id, now),
     ...(member ? [stmt(env, `UPDATE customers SET points = points + ?, rewards_used = rewards_used + ?, last_visit = ?, last_branch = ? WHERE id = ?`, earnsNow ? 1 : 0, rewarded ? 1 : 0, now, branchId, member.id)] : []),
-    emit(env, branchId, 'order.created', { id, no, table, source, items: lines.reduce((s, l) => s + l.qty, 0), total, allergy: !!allergy }),
+    emit(env, branchId, 'order.created', { id, no, table, source, items: lines.reduce((s, l) => s + l.qty, 0), total, allergy: !!allergy, ...(held ? { held: true } : {}) }),
     bump(env, branchId)
   ])
   const order = toOrder((await orderRow(env, id))!)
@@ -151,6 +159,22 @@ export async function setOrderStatus(env: Env, branchId: string, id: string, sta
     bump(env, branchId)
   ])
   return next
+}
+
+/** The cashier sends a guest's held order on to the kitchen. */
+export async function releaseOrder(env: Env, branchId: string, id: string): Promise<SystemOrder> {
+  const row = await orderRow(env, id)
+  if (!row || row.branch_id !== branchId) return fail(404, 'unknown order')
+  if (row.cancelled) return fail(409, 'cancelled')
+  if (!row.held) return toOrder(row)
+  // the kitchen's timers start now, when it first sees the order
+  const now = Date.now()
+  await batch(env, [
+    stmt(env, 'UPDATE orders SET held = 0, ts = ? WHERE id = ?', now, id),
+    emit(env, branchId, 'order.released', { id, no: row.no, table: row.table_id }),
+    bump(env, branchId)
+  ])
+  return toOrder((await orderRow(env, id))!)
 }
 
 /** Cancels an order: its stock goes back, its loyalty point and any reward are given back. */

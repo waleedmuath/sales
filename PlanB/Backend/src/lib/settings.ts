@@ -19,6 +19,8 @@ export interface Settings {
   presenceRadius: number
   /** how long a guest's table session lasts if nobody closes the table first */
   tableSessionMinutes: number
+  /** a guest's order from the table waits for the cashier, who sends it to the kitchen; off: it goes straight to the kitchen */
+  cashierFirst: boolean
   /** what a wallet pass says on the lock screen near a branch, when no nearby campaign is running */
   nearbyAr: string
   nearbyEn: string
@@ -33,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   idleOrders: 5,
   presenceRadius: 150,
   tableSessionMinutes: 180,
+  cashierFirst: false,
   nearbyAr: 'أنت قريب من معروف. بطاقة الولاء جاهزة عند الكاشير',
   nearbyEn: 'You are near Marouf. Your loyalty card is ready at the till'
 }
@@ -66,6 +69,7 @@ export async function saveSettings(env: Env, patch: Partial<Settings>): Promise<
   next.idleOrders = int(patch.idleOrders, 0, 500) ?? next.idleOrders
   next.presenceRadius = int(patch.presenceRadius, 0, 5000) ?? next.presenceRadius
   next.tableSessionMinutes = int(patch.tableSessionMinutes, 30, 720) ?? next.tableSessionMinutes
+  if (typeof patch.cashierFirst === 'boolean') next.cashierFirst = patch.cashierFirst
   if (str(patch.nearbyAr, 120) !== null) next.nearbyAr = str(patch.nearbyAr, 120)!
   if (str(patch.nearbyEn, 120) !== null) next.nearbyEn = str(patch.nearbyEn, 120)!
   for (const [k, v] of Object.entries(next)) {

@@ -47,7 +47,7 @@ export function Kitchen() {
   const [station, setStation] = useState(() => { const s = read(STATION_KEY) ?? ''; return STATIONS.some(x => x.id === s) ? s : '' })
   const notice = useKitchenAlerts(orders, loaded, muted)
 
-  const open = useMemo(() => orders.filter(o => isOpen(o) && (!station || (station in o.stations && linesFor(o, station).length > 0))), [orders, station])
+  const open = useMemo(() => orders.filter(o => isOpen(o) && !o.held && (!station || (station in o.stations && linesFor(o, station).length > 0))), [orders, station])
   const late = useMemo(() => open.filter(o => {
     const s = statusFor(o, station)
     return s !== 'done' && s !== 'ready' && urgency({ ...o, status: s }, now, mode) === 'danger'

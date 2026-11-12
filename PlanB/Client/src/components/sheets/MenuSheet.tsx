@@ -411,6 +411,7 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
             kind={r.kind}
             index={r.index}
             allergies={signedIn ? profile.allergies : []}
+            dislikes={signedIn ? profile.dislikes : []}
             milk0={profile.milk || 'whole'}
             ingName={words.ing}
             allergenName={words.allergen}

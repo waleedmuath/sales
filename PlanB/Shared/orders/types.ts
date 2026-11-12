@@ -31,6 +31,8 @@ export interface AllergyAlert {
   items: string[]
   /** items that may carry one of them from a shared surface or tool */
   cross: string[]
+  /** of `allergens`, the ones the guest marked as dangerous */
+  severe?: string[]
 }
 
 export interface SystemOrder {
@@ -46,6 +48,8 @@ export interface SystemOrder {
   /** each station's progress; the order is ready when every station is */
   stations: Record<string, OrderStatus>
   cancelled?: boolean
+  /** waiting for the cashier to send it to the kitchen (the owner's "cashier first" setting) */
+  held?: boolean
   source: OrderSource
   lines: OrderLine[]
   pay?: PayMethod

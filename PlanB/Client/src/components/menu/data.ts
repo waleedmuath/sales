@@ -37,7 +37,7 @@ function view(it: MenuItem): CoffeeItemData {
   return { id: it.id, name: it.en, nameAr: it.ar, description: it.dEn, descriptionAr: it.dAr, price: it.price, item: it, ...pic };
 }
 
-export interface GuestFilter { allergies: string[]; diets: string[]; filter: 'warn' | 'hide' }
+export interface GuestFilter { allergies: string[]; severe?: string[]; diets: string[]; filter: 'warn' | 'hide' }
 
 /** Fills the menu for this visit. Returns how many items were left out for the guest's allergies or diet. */
 export function loadMenu(menu: MenuResponse, guest: GuestFilter | null): number {
@@ -45,7 +45,11 @@ export function loadMenu(menu: MenuResponse, guest: GuestFilter | null): number 
   let hidden = 0;
   const keep = (it: MenuItem) => {
     if (sold.has(it.id)) return false;
-    if (guest?.filter !== 'hide') return true;
+    if (!guest) return true;
+    // a dangerous allergy hides what contains it whatever the filter says; the rest follows the guest's choice
+    const severe = guest.severe ?? [];
+    if (severe.length && allergyConflicts(it, {}, severe).contains.length) { hidden++; return false; }
+    if (guest.filter !== 'hide') return true;
     const hit = allergyConflicts(it, {}, guest.allergies);
     const ok = !hit.contains.length && !hit.may.length && suitsDiets(it, guest.diets);
     if (!ok) hidden++;

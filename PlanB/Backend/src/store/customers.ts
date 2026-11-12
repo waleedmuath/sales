@@ -11,10 +11,12 @@ export interface CustomerRow {
   id: string; phone: string; name: string; birthday: string | null; allergies: string; diets: string; filter: string
   milk: string | null; sweet: string | null; points: number; rewards_used: number; since: number; last_visit: number | null
   last_branch: string | null; gift_year: number | null; blocked: number; marketing: number; lang: string
+  severe?: string; dislikes?: string; note?: string | null
 }
 
 export const toCustomer = (r: CustomerRow): Customer => ({
   id: r.id, phone: r.phone, name: r.name, allergies: parse<string[]>(r.allergies, []), diets: parse<string[]>(r.diets, []),
+  severe: parse<string[]>(r.severe, []), dislikes: parse<string[]>(r.dislikes, []), ...(r.note ? { note: r.note } : {}),
   filter: r.filter === 'hide' ? 'hide' : 'warn', points: r.points, rewardsUsed: r.rewards_used, since: r.since,
   marketing: !!r.marketing, lang: r.lang === 'en' ? 'en' : 'ar', blocked: !!r.blocked,
   ...(r.birthday ? { birthday: r.birthday } : {}), ...(r.milk ? { milk: r.milk } : {}), ...(r.sweet ? { sweet: r.sweet } : {}),
@@ -33,7 +35,9 @@ export async function getCustomer(env: Env, id: string): Promise<Customer> {
       name: 'ضيف تجريبي',
       birthday: '1995-06-15',
       allergies: ['treenuts'],
+      severe: [],
       diets: [],
+      dislikes: [],
       filter: 'warn',
       milk: 'whole',
       sweet: 'regular',
@@ -54,7 +58,7 @@ export const customerByPhone = async (env: Env, phone: string) => {
 }
 
 /** What an order freezes of its guest: what the kitchen must know. */
-export const guestOf = (c: Customer): Guest => ({ name: c.name, allergies: c.allergies, ...(c.milk ? { milk: c.milk } : {}), ...(c.sweet ? { sweet: c.sweet } : {}) })
+export const guestOf = (c: Customer): Guest => ({ name: c.name, allergies: c.allergies, ...(c.severe.length ? { severe: c.severe.filter(a => c.allergies.includes(a)) } : {}), ...(c.milk ? { milk: c.milk } : {}), ...(c.sweet ? { sweet: c.sweet } : {}) })
 
 /** Checks what a guest wrote about themselves. Fields not sent stay as they are. */
 export function parseProfile(raw: Record<string, unknown>): ProfileInput {
@@ -69,7 +73,10 @@ export function parseProfile(raw: Record<string, unknown>): ProfileInput {
     out.birthday = raw.birthday as string
   }
   if (raw.allergies !== undefined) out.allergies = list(raw.allergies, ALLERGEN_IDS)
+  if (raw.severe !== undefined) out.severe = list(raw.severe, ALLERGEN_IDS)
   if (raw.diets !== undefined) out.diets = list(raw.diets, DIET_IDS)
+  if (raw.dislikes !== undefined) out.dislikes = list(raw.dislikes, undefined, 30).filter(x => /^[a-z0-9_]{1,40}$/.test(x))
+  if (raw.note !== undefined) out.note = text(raw.note, 140)
   if (raw.filter !== undefined) out.filter = raw.filter === 'hide' ? 'hide' : 'warn'
   if (raw.milk !== undefined) out.milk = MILK_IDS.includes(String(raw.milk)) ? String(raw.milk) : undefined
   if (raw.sweet !== undefined) out.sweet = SWEET_IDS.includes(String(raw.sweet)) ? String(raw.sweet) : undefined
@@ -93,9 +100,10 @@ export async function createCustomer(env: Env, phone: string, p: ProfileInput): 
 export async function updateCustomer(env: Env, id: string, p: ProfileInput): Promise<Customer> {
   const cols: Record<string, unknown> = {
     name: p.name, birthday: p.birthday, allergies: p.allergies && JSON.stringify(p.allergies), diets: p.diets && JSON.stringify(p.diets),
+    severe: p.severe && JSON.stringify(p.severe), dislikes: p.dislikes && JSON.stringify(p.dislikes), note: p.note === undefined ? undefined : p.note || null,
     filter: p.filter, milk: p.milk, sweet: p.sweet, marketing: p.marketing === undefined ? undefined : p.marketing ? 1 : 0, lang: p.lang
   }
-  const set = Object.entries(cols).filter(([k, v]) => v !== undefined || (k === 'milk' && 'milk' in p) || (k === 'sweet' && 'sweet' in p))
+  const set = Object.entries(cols).filter(([k, v]) => v !== undefined || (k === 'milk' && 'milk' in p) || (k === 'sweet' && 'sweet' in p) || (k === 'note' && 'note' in p))
   if (set.length) await run(env, `UPDATE customers SET ${set.map(([k]) => `${k} = ?`).join(', ')} WHERE id = ?`, ...set.map(([, v]) => v ?? null), id)
   return getCustomer(env, id)
 }

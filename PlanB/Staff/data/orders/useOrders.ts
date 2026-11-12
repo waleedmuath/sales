@@ -71,6 +71,15 @@ export function useOrders(pollMs = 1500) {
     return sent
   }, [refresh])
 
+  /** The cashier checked a guest's order and sends it on to the kitchen. */
+  const release = useCallback(async (id: string) => {
+    touchedAt.current = Date.now()
+    setOrders(list => list.map(o => (o.id === id ? { ...o, held: false } : o)))
+    const sent = await sendEvent('order.release', { id })
+    await refresh()
+    return sent
+  }, [refresh])
+
   /** Creates an order. Resolves to the order as the Backend stored it (with its ticket number and prices), or the reason it was refused. */
   const place = useCallback(async (input: NewOrderInput & { source?: 'cashier' | 'waiter' }) => {
     const res = await callEvent<{ order: SystemOrder; customer?: Customer; error?: string; items?: string[] }>('order.created', input)
@@ -78,5 +87,5 @@ export function useOrders(pollMs = 1500) {
     return res
   }, [refresh])
 
-  return { orders, online, loaded, skew, setStatus, cancel, settle, place }
+  return { orders, online, loaded, skew, setStatus, cancel, settle, release, place }
 }

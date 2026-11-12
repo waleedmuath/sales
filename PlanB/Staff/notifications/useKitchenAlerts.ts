@@ -18,7 +18,7 @@ export function useKitchenAlerts(orders: SystemOrder[], loaded: boolean, muted: 
     seen.current = new Map(orders.map(o => [o.id, o.cancelled === true]))
     if (!prev) return
 
-    const fresh = orders.filter(o => !prev.has(o.id) && isOpen(o) && o.status === 'received')
+    const fresh = orders.filter(o => !prev.has(o.id) && isOpen(o) && !o.held && o.status === 'received')
     const cancelled = orders.filter(o => prev.get(o.id) === false && o.cancelled)
     if (cancelled.length) {
       const o = cancelled[cancelled.length - 1]

@@ -661,6 +661,8 @@ export const D = {
 
   spendByIngredient: ['المشتريات حسب المادة', 'Purchases by ingredient'],
 
+  cashierFirst: ['طلب الضيف يمر على الكاشير أولاً، وهو يرسله إلى المطبخ', 'A guest’s order goes to the cashier first, who sends it to the kitchen'],
+  cashierFirstHint: ['يفيد إذا أردت مراجعة كل طلب قبل أن يصل المطبخ. يبقى الدفع في النهاية (الحساب).', 'Useful when you want each order checked before the kitchen sees it. Payment stays at the end (the bill).'],
   presenceRadius: ['نطاق الطلب من المقهى (متر، 0 يوقف التحقق)', 'Ordering range around the café (metres, 0 turns it off)'],
   tableSessionMinutes: ['مدة جلسة الطاولة (دقيقة)', 'Table session length (min)'],
   presenceHint: ['الضيف لا يطلب من طاولته إلا وهو قريب من الفرع (موقع الفرع من إعداد الفرع) وجلسة طاولته مفتوحة؛ تنتهي الجلسة بإغلاق النادل للطاولة أو حين تراها الكاميرا فارغة بضع دقائق أو بانتهاء المدة.', 'A guest orders from their table only while near the branch (its position is in Branch setup) and with their table session open. It ends when the waiter closes the table, a camera sees it empty for a few minutes, or the time runs out.'],

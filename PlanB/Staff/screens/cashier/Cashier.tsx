@@ -28,7 +28,7 @@ const presetTable = () => new URLSearchParams(window.location.hash.split('?')[1]
 
 export function Cashier() {
   const t = useT(S)
-  const { orders, online, loaded, place, cancel, settle } = useOrders()
+  const { orders, online, loaded, place, cancel, settle, release } = useOrders()
   const { mode } = useOps()
   const closed = !MODES[mode].acceptsOrders
   const [cart, setCartState] = useState<Cart>([])
@@ -145,7 +145,7 @@ export function Cashier() {
           </div>
           {tab === 'order'
             ? <OrderPanel cart={cart} onCart={editCart} customer={customer} onOpenScan={() => setScanning(true)} onRemoveGuest={() => { draftId.current = null; setCustomer(null) }} onGift={() => { void giveGift() }} reward={reward} onReward={customer && loyaltyOf(customer).rewards > 0 ? (v: boolean) => { draftId.current = null; setReward(v) } : undefined} note={note} onNote={changeNote} table={table} onTable={pickTable} pay={pay} onPay={setPay} busy={busy} sending={sending} closed={closed} onSend={() => { void send() }} />
-            : <OpenOrders orders={orders} onCancel={id => { void cancelOrder(id) }} onSettle={(id, p) => { void settle(id, p) }} />}
+            : <OpenOrders orders={orders} onCancel={id => { void cancelOrder(id) }} onSettle={(id, p) => { void settle(id, p) }} onRelease={id => { void release(id) }} />}
         </aside>
       </div>
 

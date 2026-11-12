@@ -36,6 +36,8 @@ const INGREDIENTS = [
   ['milk_almond', 'حليب لوز', 'Almond milk', 'ml', 0.0022, 1000, 5000, 14, 600],
   ['milk_lf', 'حليب بدون لاكتوز', 'Lactose-free milk', 'ml', 0.0015, 1000, 5000, 10, 3000],
   ['caramel', 'صوص كراميل', 'Caramel sauce', 'ml', 0.01, 200, 1000, 30, 900],
+  ['whipped', 'كريمة مخفوقة', 'Whipped cream', 'ml', 0.004, 300, 2000, 5, 1500],
+  ['choc_sauce', 'صوص شوكولاتة', 'Chocolate sauce', 'ml', 0.008, 200, 1000, 30, 800],
   ['cheesecake', 'قطعة تشيز كيك', 'Cheesecake slice', 'pcs', 1.8, 4, 16, 3, 10],
   ['cup', 'كوب سفري', 'Takeaway cup', 'pcs', 0.05, 50, 300, null, 250]
 ]
@@ -57,6 +59,9 @@ for (const [id, ar, en, unit, cost, min, par, shelf, stock] of INGREDIENTS) {
 const menu = seedMenu()
 const item = id => menu.categories.flatMap(c => c.items).find(i => i.id === id)
 item('cappuccino').recipe = [{ ing: 'beans', qty: 18 }, { ing: 'milk', qty: 180 }, { ing: 'caramel', qty: 15, removable: true, extra: 0.5 }]
+item('caramel_macchiato').recipe = [{ ing: 'beans', qty: 18 }, { ing: 'milk', qty: 200 }, { ing: 'caramel', qty: 20, removable: true, extra: 0.5 }]
+item('java_chip_frappuccino').recipe = [{ ing: 'beans', qty: 18 }, { ing: 'milk', qty: 150 }, { ing: 'whipped', qty: 40, removable: true, extra: 0.5 }]
+item('iced_caffe_mocha').recipe = [{ ing: 'beans', qty: 18 }, { ing: 'milk', qty: 150 }, { ing: 'choc_sauce', qty: 25, removable: true, extra: 0.5 }, { ing: 'whipped', qty: 30, removable: true }]
 item('ny_cheesecake').recipe = [{ ing: 'cheesecake', qty: 1 }]
 out.push(`INSERT OR REPLACE INTO menu (id, data, rev) VALUES (1, ${q(JSON.stringify(menu))}, ${now});`)
 

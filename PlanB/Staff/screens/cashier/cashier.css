@@ -121,3 +121,5 @@
 .sum.sub { font-size: 14px; opacity: .8; }
 .chip.danger { background: var(--danger); color: #fff; }
 .chip.warn { background: var(--warn); color: #111; }
+/* a guest's order that waits for the cashier before the kitchen sees it */
+.open.held { border-color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
