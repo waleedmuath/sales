@@ -152,7 +152,11 @@ function plateMesh(img: HTMLImageElement, depth: number): Mesh {
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { let s = 0; for (let k = -R; k <= R; k++) s += t[Math.min(h - 1, Math.max(0, y + k)) * w + x]; o[y * w + x] = s / (2 * R + 1) }
     return o
   }
-  const R = Math.max(3, Math.round(Math.max(w, h) / 18)), dome = blur(blur(a, R), R), ht = blur(new Float32Array(w * h).map((_, i) => (a[i] > 0.1 ? Math.min(1, dome[i] * 1.2 * 0.78 + lum[i] * 0.22) : 0)), 1)
+  const R = Math.max(3, Math.round(Math.max(w, h) / 18)), dome = blur(blur(a, R), R), ht = blur(new Float32Array(w * h).map((_, i) => {
+    // 0 at the outline (no wall of smeared picture at the edge), rising smoothly to the middle
+    const rise = Math.sqrt(Math.min(1, Math.max(0, (dome[i] - 0.5) * 2)))
+    return rise * (0.8 + lum[i] * 0.2)
+  }), 1)
   const asp = h / w, C = 140, Rr = Math.round(C * asp)
   return grid(C, Rr, (c, r) => {
     const u = c / C, v = r / Rr, x = Math.min(w - 1, Math.round(u * (w - 1))), y = Math.min(h - 1, Math.round(v * (h - 1)))
@@ -215,7 +219,7 @@ function start(gl: WebGLRenderingContext, canvas: HTMLCanvasElement, model: Mode
   const objs = [{ g: upload(shadow), mode: 2 }, { g: upload(built.mesh), mode: cup ? 0 : 1 }]
 
   // turning: drag to spin and tilt, it keeps spinning slowly on its own until touched
-  let yaw = 0.5, pitch = cup ? 0.22 : 0.7, dist = cup ? 2.2 + built.height * 1.3 : 3.6, vel = 0.004, drag: { x: number; y: number } | null = null, idle = 0
+  let yaw = 0.5, pitch = cup ? 0.22 : 0.7, dist = cup ? 2.2 + built.height * 1.3 : 4.2, vel = 0.004, drag: { x: number; y: number } | null = null, idle = 0
   const down = (e: PointerEvent) => { drag = { x: e.clientX, y: e.clientY }; vel = 0; canvas.setPointerCapture(e.pointerId) }
   const move = (e: PointerEvent) => {
     if (!drag) return
