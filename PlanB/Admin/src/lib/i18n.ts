@@ -587,6 +587,21 @@ export const D = {
 
   picture: ['الصورة', 'Picture'],
 
+  m3d: ['الصنف 3D', 'Item in 3D'],
+  m3dHint: ['صوّر الصنف لحاله على خلفية سادة (طاولة، حيطة، ورقة بيضا). النظام بيشيل الخلفية وبيعمله 3D، والضيف بيلفّه بإصبعه بالمنيو.', 'Photograph the item alone on a plain background (a table, a wall, white paper). The background is removed, it becomes 3D, and the guest turns it with a finger in the menu.'],
+  m3dPhoto: ['صورة للـ3D', 'Photo for 3D'],
+  m3dKind: ['شو الصنف', 'What it is'],
+  m3dCup: ['كاسة / كوب / قنينة (صورة من الجنب)', 'Cup / glass / bottle (photo from the side)'],
+  m3dPlate: ['صحن / طبق / لوح (صورة من فوق)', 'Plate / bowl / board (photo from above)'],
+  m3dTol: ['قوة قص الخلفية', 'Background cut strength'],
+  m3dDepth: ['ارتفاع الصحن', 'Plate height'],
+  m3dUse: ['اعتمد الـ3D', 'Use this 3D'],
+  m3dRemove: ['شيل الـ3D', 'Remove 3D'],
+  m3dEmpty: ['ما ضل شي بعد القص، نزّل قوة القص شوي', 'Nothing left after the cut, lower the strength'],
+  m3dDone: ['تم. اضغط "حفظ المنيو" عشان يطلع للضيوف', 'Done. Press "Save menu" to show it to guests'],
+  m3dNoGl: ['هالجهاز ما بيدعم العرض 3D (WebGL)', 'This device cannot show 3D (WebGL)'],
+  m3dDrag: ['اسحب عشان تلفّه', 'Drag to turn it'],
+
   price: ['السعر', 'Price'],
 
   recipe: ['الوصفة (لحصة واحدة)', 'Recipe (one serving)'],

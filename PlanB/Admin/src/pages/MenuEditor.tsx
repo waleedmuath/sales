@@ -4,6 +4,7 @@ import { DRINK_SIZES } from '@shared/menu/seed.ts'
 import type { MenuCategory, MenuData, MenuItem, RecipeLine } from '@shared/menu/types.ts'
 import { UNITS, type Ingredient } from '@shared/inventory/types.ts'
 import { Badge, Card, PageHead, Seg } from '../components/ui'
+import { Model3DEditor } from '../components/Model3DEditor'
 import { api, ApiError } from '../lib/api'
 import { useStore } from '../store/context'
 
@@ -102,6 +103,7 @@ export function MenuEditor() {
                     <button className="menu-row" type="button" onClick={() => setOpen(open === it.id ? null : it.id)}>
                       {it.image ? <img src={it.image} alt="" /> : <span className="ph" />}
                       <b>{L(it)}</b>
+                      {it.model3d && <Badge tone="ok">3D</Badge>}
                       <span className="mute small">{it.id}</span>
                       <span>{money(it.price)}</span>
                       {!it.recipe?.length && <Badge tone="warn">{t('noRecipe')}</Badge>}
@@ -195,6 +197,8 @@ function ItemForm({ item, ingredients, ingName, onChange, onUpload, onRemove }: 
         <label className="field"><span>{t('picture')}</span><input type="file" accept="image/png,image/jpeg,image/webp" onChange={e => { const f = e.target.files?.[0]; if (f) onUpload(f) }} /></label>
         <label className="field"><span>{t('calories')}</span><input className="input" dir="ltr" value={item.calories ?? ''} onChange={e => onChange(it => { it.calories = e.target.value || undefined })} /></label>
       </div>
+
+      <Model3DEditor item={item} onChange={onChange} />
 
       <fieldset><legend>{t('contains')}</legend>
         {ALLERGENS.map(a => <label key={a.id} className="check"><input type="checkbox" checked={item.al.includes(a.id)} onChange={() => toggle('al', a.id)} />{L(a)}</label>)}
