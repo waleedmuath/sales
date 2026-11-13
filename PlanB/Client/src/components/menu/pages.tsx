@@ -5,6 +5,7 @@ import { PagedWheel } from './wheel';
 import { allergyConflicts, unitPrice } from '@shared/menu/logic.ts';
 import { baseSize, coffeeName, euro, itemDesc, itemName, itemsOf, sizeScale, treatName, treatStart } from './model';
 import type { CartView } from './cart';
+import { View3D } from './view3d';
 import type { Kind, Size, Stage, View } from './model';
 
 /* The coffee-master screens. Every number below is the Flutter original's
@@ -333,6 +334,8 @@ export const DetailsPage: React.FC<{
   const autoOut = (item.recipe ?? []).filter(r => r.removable && dislikes.includes(r.ing)).map(r => r.ing);
   const [without, setWithout] = useState<string[]>(autoOut);
   const [extra, setExtra] = useState<string[]>([]);
+  const [show3d, setShow3d] = useState(false);
+  const close3d = React.useCallback(() => setShow3d(false), []);
   const { W, Hs, H } = stage;
   const half = Hs / 2;
   const sizes = item.sizes ?? [];
@@ -405,6 +408,11 @@ export const DetailsPage: React.FC<{
             ))}
           </div>
         )}
+        {item.model3d && (
+          <button type="button" className="cm-3d-open" dir={ar ? 'rtl' : 'ltr'} onClick={() => setShow3d(true)}>
+            <span className="cm-3d-badge">3D</span>{ar ? 'شوفه 3D ولفّه' : 'See it in 3D'}
+          </button>
+        )}
         <button type="button" className="cm-btn cm-add" onClick={() => onAdd({ size: isCoffee ? size : undefined, milk: milk || undefined, without, extra })}>
           <span>{ar ? 'أضف إلى السلة' : 'Add to cart'}</span>
           <IconChevrons />
@@ -416,6 +424,7 @@ export const DetailsPage: React.FC<{
           <img data-hero={`${kind}_${it.id}`} data-w={it.w} data-h={it.h} src={it.image} alt="" draggable={false} />
         </div>
       </div>
+      {show3d && item.model3d && <View3D model={item.model3d} name={itemName(kind, index, ar)} ar={ar} onClose={close3d} />}
     </div>
   );
 };

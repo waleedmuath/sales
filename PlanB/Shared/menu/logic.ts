@@ -1,5 +1,5 @@
 import { ALLERGEN_IDS, DIET_IDS, MILK_ALLERGENS, MILK_IDS, MILK_INGREDIENT, MILK_MAY_CONTAIN } from './catalog.ts'
-import type { MenuCategory, MenuData, MenuItem, MenuSize, RecipeLine, Station } from './types.ts'
+import type { MenuCategory, MenuData, MenuItem, MenuSize, Model3D, RecipeLine, Station } from './types.ts'
 
 /** Amounts are kept to the fils, which also removes float noise from sums like 0.1 + 0.2. */
 export const money = (v: number) => Math.round(v * 1000) / 1000
@@ -149,13 +149,23 @@ function parseItem(raw: unknown, ingredients: ReadonlySet<string>): MenuItem | n
   const mayContain = ids(r.mayContain, ALLERGEN_IDS)
   const diet = ids(r.diet, DIET_IDS)
   const calories = text(r.calories, 20)
+  const model3d = parseModel3d(r.model3d)
   return {
     id, ar: ar || en, en: en || ar, dAr: text(r.dAr, 600), dEn: text(r.dEn, 600), price, al: ids(r.al, ALLERGEN_IDS),
     ...(mayContain.length ? { mayContain } : {}), ...(diet.length ? { diet } : {}),
     ...(image && (image.startsWith('/') || image.startsWith('https://')) ? { image } : {}), ...(w && h ? { w, h } : {}),
     ...(calories ? { calories } : {}), ...(sizes ? { sizes } : {}), ...(r.milk === true ? { milk: true } : {}),
-    ...(recipe.length ? { recipe } : {})
+    ...(recipe.length ? { recipe } : {}), ...(model3d ? { model3d } : {})
   }
+}
+
+function parseModel3d(v: unknown): Model3D | undefined {
+  if (!v || typeof v !== 'object') return undefined
+  const x = v as Record<string, unknown>
+  const src = text(x.src, 300)
+  if (!src.startsWith('/media/')) return undefined
+  const depth = num(x.depth, 0.1, 0.8)
+  return { src, kind: x.kind === 'plate' ? 'plate' : 'cup', ...(depth !== null ? { depth } : {}) }
 }
 
 /**
