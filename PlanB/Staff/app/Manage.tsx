@@ -17,7 +17,7 @@ export function Manage() {
   return (
     <main className="home">
       <header className="home-head">
-        <img src="emblem.png" alt="" width="44" height="44" />
+        <img src="/media/emblem.png" alt="" width="44" height="44" />
         <div>
           <h1>{t('title')}</h1>
           <p>{t('note')}</p>

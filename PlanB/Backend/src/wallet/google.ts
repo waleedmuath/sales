@@ -54,9 +54,9 @@ function loyaltyClass(env: Env, ctx: Pick<PassContext, 'locations'>) {
   const w = passWords('ar')
   return {
     id: classId(env),
-    issuerName: PASS.brand.en,
+    issuerName: passWords('en').brand,
     programName: w.cardName,
-    programLogo: { sourceUri: { uri: `${env.PUBLIC_URL}/wallet/assets/logo.png` }, contentDescription: { defaultValue: { language: 'en', value: 'Marouf' } } },
+    programLogo: { sourceUri: { uri: `${env.PUBLIC_URL}/wallet/assets/logo.png` }, contentDescription: { defaultValue: { language: 'en', value: passWords('en').brand } } },
     hexBackgroundColor: PASS.colors.background,
     reviewStatus: 'UNDER_REVIEW',
     localizedProgramName: { defaultValue: { language: 'ar', value: w.cardName }, translatedValues: [{ language: 'en', value: passWords('en').cardName }] },

@@ -5,6 +5,7 @@ import { useApp } from '../../hooks/useApp';
 import { ApiError } from '../../services/api';
 import { buzz, initials } from '../../utils/helpers';
 import { sfx } from '../../utils/sfx';
+import { getBrand } from '../../constants/cafe';
 
 /*
   The table's shared bill, on every guest's phone at that table. Four friends scan the same table and
@@ -19,7 +20,10 @@ export const TableBillSheet: React.FC = () => {
   const [bill, setBill] = useState<TableBill | null>(null);
   const [me, setMe] = useState('');
   const [busy, setBusy] = useState(false);
-  const [method, setMethod] = useState<'cash' | 'card'>('card');
+  const [method, setMethod] = useState<'cash' | 'card' | 'room'>('card');
+  // a hotel guest may also put it on the room
+  const methods: ('card' | 'cash' | 'room')[] = getBrand().kind === 'hotel' ? ['room', 'card', 'cash'] : ['card', 'cash'];
+  const payName = (m: string) => t(m === 'card' ? 'payCard' : m === 'room' ? 'payRoom' : 'payCash');
   const [err, setErr] = useState(false);
   const currency = server.config?.settings.currency ?? '';
   // isolated, so an amount reads the same inside an Arabic sentence
@@ -128,16 +132,15 @@ export const TableBillSheet: React.FC = () => {
       </ul>
 
       <h3 className="sec-h">{t('billPayHow')}</h3>
-      <div className="seg" role="radiogroup" aria-label={t('billPayHow')} style={{ '--n': 2 } as React.CSSProperties}>
-        <span className="seg-ind" aria-hidden="true" style={{ transform: `translateX(${(method === 'cash' ? 1 : 0) * 100 * dir}%)` }} />
-        <button className="seg-btn" type="button" role="radio" aria-checked={method === 'card'} onClick={() => setMethod('card')}>{t('payCard')}</button>
-        <button className="seg-btn" type="button" role="radio" aria-checked={method === 'cash'} onClick={() => setMethod('cash')}>{t('payCash')}</button>
+      <div className="seg" role="radiogroup" aria-label={t('billPayHow')} style={{ '--n': methods.length } as React.CSSProperties}>
+        <span className="seg-ind" aria-hidden="true" style={{ transform: `translateX(${Math.max(0, methods.indexOf(method)) * 100 * dir}%)` }} />
+        {methods.map(m => <button key={m} className="seg-btn" type="button" role="radio" aria-checked={method === m} onClick={() => setMethod(m)}>{payName(m)}</button>)}
       </div>
 
       <div className="stack mt">
         <button className={`btn${asked ? ' is-done' : ''}`} type="button" disabled={busy || (mine?.left ?? 0) <= 0}
           onClick={async () => { if (await change({ request: method })) { sfx.success(); showToast(t('billAsked')); } }}>
-          {asked ? t('billAskedBtn', { how: t(asked.method === 'card' ? 'payCard' : 'payCash') }) : t('billAsk', { amt: money(mine?.left ?? 0) })}
+          {asked ? t('billAskedBtn', { how: payName(asked.method) }) : t('billAsk', { amt: money(mine?.left ?? 0) })}
         </button>
       </div>
     </>

@@ -8,7 +8,7 @@ import { optionalCustomer, requireCustomer } from '../lib/auth.ts'
 import { all, batch, first, stmt } from '../lib/db.ts'
 import { fail, json, list, num, readJson, text, versioned, type Router } from '../lib/http.ts'
 import { ipOf, limit } from '../lib/rate.ts'
-import { getSettings } from '../lib/settings.ts'
+import { getSettings, payAllowed } from '../lib/settings.ts'
 import { smsReady } from '../messaging/sms.ts'
 import { bump, emit, getBranch, listBranches, publicBranch, tablesOf } from '../store/branch.ts'
 import { getCustomer, parseProfile, updateCustomer } from '../store/customers.ts'
@@ -35,6 +35,7 @@ export function guestRoutes(r: Router<Env>) {
       branches: branches.map(publicBranch),
       tables: branch ? await tablesOf(c.env, branch.id) : [],
       settings: { currency: s.currency, taxRate: s.taxRate, openHour: s.openHour, closeHour: s.closeHour, tz: s.tz },
+      brand: s.brand,
       // the guest's phone is asked for its position only when the branch has one and the owner wants the check
       presence: { locate: !!branch && branch.lat !== null && branch.lng !== null && s.presenceRadius > 0, radius: s.presenceRadius, minutes: s.tableSessionMinutes },
       sms: smsReady(c.env),
@@ -144,7 +145,7 @@ export function guestRoutes(r: Router<Env>) {
     if (body.claim && typeof body.claim === 'object') {
       const cl = body.claim as Record<string, unknown>
       bill = await claimUnit(c.env, branch.id, table, member, text(cl.unit, 120), cl.on !== false)
-    } else if (body.request === 'cash' || body.request === 'card') {
+    } else if (body.request === 'cash' || body.request === 'card' || (body.request === 'room' && await payAllowed(c.env, 'room'))) {
       const me = await getCustomer(c.env, member)
       bill = await requestBill(c.env, branch.id, table, member, me.name, body.request)
     } else {

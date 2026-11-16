@@ -1,3 +1,4 @@
+import { getBrand } from '../../constants/cafe';
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { asset } from '../../utils/asset';
 import { COFFEE_ITEMS, TREAT_ITEMS } from './data';
@@ -93,8 +94,8 @@ export const IntroPage: React.FC<{ stage: Stage; onEnter: () => void }> = ({ sta
     })}
     <div className="cm-brand">
       <div className="cm-brand-in">
-        <span className="cm-brand-script">Marouf</span>
-        <span className="cm-brand-word">Coffee</span>
+        <span className="cm-brand-script">{getBrand().shortEn}</span>
+        <span className="cm-brand-word">{getBrand().nameEn.replace(getBrand().shortEn, '').trim()}</span>
         <img className="cm-bean" src={asset('assets/images/bean.png')} alt="" draggable={false} />
       </div>
     </div>

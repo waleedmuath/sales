@@ -5,7 +5,8 @@ import { seedMenu } from '@shared/menu/seed.ts';
 import type { SystemOrder } from '@shared/orders/types.ts';
 import { isOpen } from '@shared/orders/types.ts';
 import type { LineChoice } from '@shared/menu/logic.ts';
-import { CART_KEY } from '../constants/cafe';
+import { CART_KEY, PREVIEW, setBrand } from '../constants/cafe';
+import { DEFAULT_BRAND, sanitizeBrand, type Brand } from '@shared/brand/types.ts';
 import { api, ApiError, getToken, setToken } from '../services/api';
 import { storage } from '../services/storage';
 import type { UserProfile } from '../types';
@@ -23,6 +24,7 @@ export interface PublicConfig {
   branches: PublicBranch[];
   tables: { id: string; seats: number }[];
   settings: { currency: string; taxRate: number; openHour: number; closeHour: number; tz: string };
+  brand: Brand;
   /** `locate`: this branch wants the phone's position before a table opens */
   presence: { locate: boolean; radius: number; minutes: number };
   sms: boolean;
@@ -70,7 +72,7 @@ const DEFAULT_CONFIG: PublicConfig = {
     phone: '+962 6 000 0000',
     lat: null,
     lng: null,
-    wifi: { ssid: 'Marouf Coffee - Guest', password: 'marouf@free' },
+    wifi: { ssid: DEFAULT_BRAND.wifiSsid, password: DEFAULT_BRAND.wifiPassword },
     mode: 'open'
   },
   branches: [
@@ -82,12 +84,13 @@ const DEFAULT_CONFIG: PublicConfig = {
       phone: '+962 6 000 0000',
       lat: null,
       lng: null,
-      wifi: { ssid: 'Marouf Coffee - Guest', password: 'marouf@free' },
+      wifi: { ssid: DEFAULT_BRAND.wifiSsid, password: DEFAULT_BRAND.wifiPassword },
       mode: 'open'
     }
   ],
   tables: Array.from({ length: 10 }, (_, i) => ({ id: String(i + 1).padStart(2, '0'), seats: i < 4 ? 2 : i < 8 ? 4 : 6 })),
   settings: { currency: 'JOD', taxRate: 0.16, openHour: 7, closeHour: 24, tz: 'Asia/Amman' },
+  brand: DEFAULT_BRAND,
   presence: { locate: false, radius: 100, minutes: 120 },
   sms: true,
   wallet: { apple: false, google: false }
@@ -123,10 +126,24 @@ export function useServer(lang: 'ar' | 'en') {
   useEffect(() => {
     let stop = false;
     const load = () => api<PublicConfig>(`/api/public/config${params().get('b') ? `?b=${encodeURIComponent(params().get('b')!)}` : ''}`)
-      .then(c => { if (!stop) { setConfig(c); setConfigError(false); } })
+      .then(c => { if (!stop) { setBrand(c.brand); if (c.brand) document.title = lang === 'ar' ? c.brand.nameAr : c.brand.nameEn; setConfig(c); setConfigError(false); } })
       .catch(() => { if (!stop) { setConfigError(true); setTimeout(load, 5000); } });
     load();
     return () => { stop = true; };
+  }, []);
+
+  // the owner's live preview: Admin → Appearance sends each change here before it is saved
+  useEffect(() => {
+    if (!PREVIEW) return;
+    const onMsg = (e: MessageEvent) => {
+      if (e.origin !== location.origin || !e.data || e.data.type !== 'salas-brand') return;
+      const b = sanitizeBrand(e.data.brand, DEFAULT_BRAND);
+      setBrand(b);
+      setConfig(c => (c ? { ...c, brand: b } : c));
+    };
+    window.addEventListener('message', onMsg);
+    try { window.parent?.postMessage({ type: 'salas-preview-ready' }, location.origin); } catch { /* not framed */ }
+    return () => window.removeEventListener('message', onMsg);
   }, []);
 
   // the menu, kept current (the owner may change it, the branch may run out of something)
@@ -325,7 +342,7 @@ export function useServer(lang: 'ar' | 'en') {
   }, [billPath, ended]);
 
   /** Changes the split ({mode} or {people}), claims an item ({claim}) or asks for the bill ({request: 'cash' | 'card'}). */
-  const updateBill = useCallback(async (change: { mode?: string; people?: number; claim?: { unit: string; on: boolean }; request?: 'cash' | 'card' }) => {
+  const updateBill = useCallback(async (change: { mode?: string; people?: number; claim?: { unit: string; on: boolean }; request?: 'cash' | 'card' | 'room' | 'room' }) => {
     try {
       return await api<{ me: string; bill: TableBill }>('/api/table/bill', { body: { ...billPath(), ...change } });
     } catch (e) { ended(e); throw e; }

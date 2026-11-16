@@ -3,11 +3,12 @@ import { useApp } from '../../hooks/useApp';
 import { sfx } from '../../utils/sfx';
 import { buzz } from '../../utils/helpers';
 import { Icon } from '../Icon';
+import { getBrand } from '../../constants/cafe';
 
 export const WifiSheet: React.FC = () => {
   const { t, showToast, server } = useApp();
   const branchWifi = server.config?.branch?.wifi;
-  const wifi = branchWifi?.ssid ? branchWifi : { ssid: 'Marouf Coffee - Guest', password: 'marouf@free' };
+  const wifi = branchWifi?.ssid ? branchWifi : { ssid: getBrand().wifiSsid, password: getBrand().wifiPassword };
   const [scrambledPass, setScrambledPass] = useState(wifi.password);
   const [copied, setCopied] = useState(false);
 

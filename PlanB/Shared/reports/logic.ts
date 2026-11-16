@@ -17,7 +17,8 @@ export interface Report {
   /** what the ingredients of the sold orders cost; items without a recipe cost nothing here */
   cogs: number
   profit: number
-  byPay: { cash: number; card: number }
+  /** `room`: charged to hotel rooms (reception collects it at checkout) */
+  byPay: { cash: number; card: number; room: number }
   byHour: { orders: number; revenue: number }[]
   /** one entry per calendar day of the period, in the branch's time zone */
   byDay: { orders: number; revenue: number; profit: number }[]
@@ -77,7 +78,7 @@ export function buildReport(input: {
   const dayIndex = new Map(starts.map((t, i) => [clock.dayKey(t), i]))
   const byDay = starts.map(() => ({ orders: 0, revenue: 0, profit: 0 }))
   let revenue = 0, cogs = 0, costed = 0, discounts = 0
-  const byPay = { cash: 0, card: 0 }
+  const byPay = { cash: 0, card: 0, room: 0 }
   const byHour = Array.from({ length: 24 }, () => ({ orders: 0, revenue: 0 }))
   const items = new Map<string, { qty: number; revenue: number }>()
   for (const o of sold) {
@@ -111,7 +112,7 @@ export function buildReport(input: {
   return {
     from, to, orders: sold.length, cancelled: inRange.length - sold.length, revenue: round(revenue),
     avgTicket: sold.length ? round(revenue / sold.length) : 0, cogs: round(cogs), profit: round(revenue - cogs),
-    byPay: { cash: round(byPay.cash), card: round(byPay.card) },
+    byPay: { cash: round(byPay.cash), card: round(byPay.card), room: round(byPay.room) },
     byHour: byHour.map(h => ({ orders: h.orders, revenue: round(h.revenue) })),
     byDay: byDay.map(d => ({ orders: d.orders, revenue: round(d.revenue), profit: round(d.profit) })), costed,
     top: [...items].map(([id, v]) => ({ id, qty: v.qty, revenue: round(v.revenue) })).sort((a, b) => b.qty - a.qty).slice(0, 8),

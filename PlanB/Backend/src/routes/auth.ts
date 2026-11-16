@@ -1,6 +1,7 @@
 import { normalizePhone } from '../../../Shared/customers/logic.ts'
 import { loyaltyOf } from '../../../Shared/customers/logic.ts'
 import { isDev, type Env } from '../env.ts'
+import { getSettings } from '../lib/settings.ts'
 import { createSession, endSession, isOwnerPhone } from '../lib/auth.ts'
 import { newToken, randomDigits, safeEqual, sha256 } from '../lib/crypto.ts'
 import { first, run } from '../lib/db.ts'
@@ -47,6 +48,7 @@ export function authRoutes(r: Router<Env>) {
     await run(c.env, 'INSERT INTO otp (phone, purpose, code_hash, expires, tries) VALUES (?, ?, ?, ?, 0) ON CONFLICT(phone, purpose) DO UPDATE SET code_hash = excluded.code_hash, expires = excluded.expires, tries = 0',
       phone, purpose, await codeHash(phone, code), Date.now() + CODE_MS)
     const lang = body.lang === 'en' ? 'en' : 'ar'
+    await getSettings(c.env) // the brand name in the text
     const sent = await sendSms(c.env, phone, purpose === 'owner' ? texts.ownerCode(code) : texts.code(lang, code))
     if (!sent.ok) {
       console.error('SMS failed', sent.error)

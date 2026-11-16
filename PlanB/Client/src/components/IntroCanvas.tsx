@@ -2,7 +2,6 @@ import React, { useEffect, useRef } from 'react';
 import { useApp } from '../hooks/useApp';
 import { sfx } from '../utils/sfx';
 import { tryFullscreen } from '../utils/fullscreen';
-import { asset } from '../utils/asset';
 
 export const IntroCanvas: React.FC<{
   onComplete: () => void;
@@ -764,11 +763,12 @@ export const IntroCanvas: React.FC<{
       <canvas ref={canvasRef} id="introCanvas" />
       <div className="intro-logo">
         <div ref={medalRef} className="intro-medal" id="introMedal">
-          <img src={asset('emblem.png')} alt="" width="176" height="184" />
+          <img src={'/media/emblem.png'} alt="" width="176" height="184" />
         </div>
         <div ref={wmRef} className="intro-wm" id="introWm">
           <i />
           <i className="g" />
+          <b className="intro-name">{t('brand')}</b>
         </div>
       </div>
       <p className="intro-hint">{t('skip') || 'Tap to skip'}</p>

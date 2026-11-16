@@ -34,6 +34,8 @@ export interface UserPrefs {
   lang: Language;
   sound: boolean;
   vib: boolean;
+  /** true once the guest picked light or dark themself; until then the venue's choice shows */
+  themeSet?: boolean;
 }
 
 export type SheetType =

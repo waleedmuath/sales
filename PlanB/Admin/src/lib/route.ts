@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 /** The pages in the side menu, in order. */
-export const ROUTES = ['branches', 'overview', 'reports', 'insights', 'feedback', 'menu', 'customers', 'messages', 'settings'] as const
+export const ROUTES = ['branches', 'overview', 'reports', 'insights', 'feedback', 'menu', 'appearance', 'customers', 'messages', 'settings'] as const
 /** Pages reached from another page, not from the menu: a branch's setup is #/setup/<id>. */
 const HIDDEN = ['setup'] as const
 export type Route = (typeof ROUTES)[number] | (typeof HIDDEN)[number]

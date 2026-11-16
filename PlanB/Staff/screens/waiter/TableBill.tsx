@@ -7,6 +7,7 @@ import { fmtMoney } from '../../shared/money'
 import { usePrefs, useT } from '../../shared/prefs-context'
 import { usePolled } from '../../shared/usePolled'
 import { S } from './strings'
+import { brandOf } from '../../shared/branch'
 
 /**
  * The shared bill of one table, for the waiter (and the cashier). The guests split it from their
@@ -20,6 +21,7 @@ export function TableBill({ table, onChange }: { table: string; onChange?: () =>
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState(false)
   const bill = data?.bill
+  const hotel = brandOf().kind === 'hotel'
   if (!bill || !bill.orders) return null
 
   const act = async (type: string, payload: object) => {
@@ -43,7 +45,7 @@ export function TableBill({ table, onChange }: { table: string; onChange?: () =>
 
       {bill.requests.length > 0 && (
         <p className="bill-req">
-          {bill.requests.map(r => t('billAsked', { name: r.name, how: t(r.method === 'card' ? 'byCard' : 'byCash') })).join(' · ')}
+          {bill.requests.map(r => t('billAsked', { name: r.name, how: t(r.method === 'room' ? 'paidRoom' : r.method === 'card' ? 'byCard' : 'byCash') })).join(' · ')}
         </p>
       )}
 
@@ -75,6 +77,7 @@ export function TableBill({ table, onChange }: { table: string; onChange?: () =>
               <div className="qi-b">
                 <button type="button" className="btn sm go" disabled={busy} onClick={() => { void act('bill.pay', { share: s.key, pay: 'cash' }) }}>{t('paidCash')}</button>
                 <button type="button" className="btn sm go" disabled={busy} onClick={() => { void act('bill.pay', { share: s.key, pay: 'card' }) }}>{t('paidCard')}</button>
+                {hotel && <button type="button" className="btn sm go" disabled={busy} onClick={() => { void act('bill.pay', { share: s.key, pay: 'room' }) }}>{t('paidRoom')}</button>}
               </div>
             )}
           </li>
@@ -87,6 +90,7 @@ export function TableBill({ table, onChange }: { table: string; onChange?: () =>
           <div className="qi-b">
             <button type="button" className="btn sm ghost" disabled={busy} onClick={() => { void act('bill.pay', { share: 'all', pay: 'cash' }) }}>{t('paidCash')}</button>
             <button type="button" className="btn sm ghost" disabled={busy} onClick={() => { void act('bill.pay', { share: 'all', pay: 'card' }) }}>{t('paidCard')}</button>
+            {hotel && <button type="button" className="btn sm ghost" disabled={busy} onClick={() => { void act('bill.pay', { share: 'all', pay: 'room' }) }}>{t('paidRoom')}</button>}
           </div>
         </div>
       )}

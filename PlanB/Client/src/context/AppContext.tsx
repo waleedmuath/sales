@@ -1,3 +1,5 @@
+import { brandText } from '@shared/brand/types.ts';
+import { getBrand, onBrand, PREVIEW } from '../constants/cafe';
 import React, { useState, useEffect, useLayoutEffect, useCallback, useMemo, useRef } from 'react';
 import { flushSync } from 'react-dom';
 import type { Language, ThemeMode, UserPrefs, SheetType, PagerStatus } from '../types';
@@ -64,11 +66,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         if (q === 'ar' || q === 'en') lang = q as Language;
       } catch {}
     }
-    const theme: ThemeMode = (saved.theme && THEMES.includes(saved.theme as ThemeMode)) ? (saved.theme as ThemeMode) : 'dark';
+    // the look the venue asks for (light or dark) holds until the guest picks one themself
+    const themeSet = saved.themeSet === true && !PREVIEW;
+    const venue = getBrand().mode;
+    const theme: ThemeMode = themeSet && saved.theme && THEMES.includes(saved.theme as ThemeMode) ? (saved.theme as ThemeMode)
+      : venue !== 'auto' ? venue
+        : (saved.theme && THEMES.includes(saved.theme as ThemeMode)) ? (saved.theme as ThemeMode) : 'dark';
     const sound = saved.sound !== false;
     const vib = saved.vib !== false;
-    return { theme, lang, sound, vib };
+    return { theme, lang, sound, vib, themeSet };
   });
+  // the venue's brand (names, look) arrives after the first paint and can change while the page is open
+  const [brandRev, setBrandRev] = useState(0);
+  useEffect(() => onBrand(b => {
+    setBrandRev(n => n + 1);
+    const want = b.mode !== 'auto' ? b.mode : PREVIEW ? 'dark' : null;
+    setPrefsState(cur => (!cur.themeSet && want && cur.theme !== want ? { ...cur, theme: want } : cur));
+  }), []);
   const prefsRef = useRef(prefs);
 
   // Sync SFX state
@@ -91,7 +105,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const setTheme = useCallback((theme: ThemeMode, fromEl?: HTMLElement | null) => {
     const cur = prefsRef.current;
     if (theme === cur.theme) return;
-    const next = { ...cur, theme };
+    const next = { ...cur, theme, themeSet: true };
     sfx.swap();
     buzz(6, cur.vib);
     const r = fromEl ? fromEl.getBoundingClientRect() : null;
@@ -145,7 +159,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const t = useCallback(
     (key: string, params?: Record<string, string | number>): string => {
       const dict = I18N[prefs.lang] || I18N.en;
-      let text = (key in dict ? dict[key] : I18N.en[key]) || key;
+      let text = brandText((key in dict ? dict[key] : I18N.en[key]) || key, getBrand(), prefs.lang);
+      if (getBrand().kind === 'hotel') text = prefs.lang === 'ar' ? text.replace(/طاولتك/g, 'غرفتك').replace(/الطاولة/g, 'الغرفة').replace(/طاولة/g, 'غرفة') : text.replace(/\btable\b/g, 'room').replace(/\bTable\b/g, 'Room');
       if (params) {
         text = text.replace(/\{(\w+)\}/g, (match, paramKey) => {
           return params[paramKey] != null ? String(params[paramKey]) : match;
@@ -153,7 +168,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
       return text;
     },
-    [prefs.lang]
+    [prefs.lang, brandRev]
   );
 
   const L = useCallback(
@@ -194,7 +209,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     buzz(150, prefsRef.current.vib);
     try {
       if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
-        new Notification(t('stReady'), { body: t('subReady'), icon: '/emblem.png', tag: activeOrder.id });
+        new Notification(t('stReady'), { body: t('subReady'), icon: '/media/emblem.png', tag: activeOrder.id });
       }
     } catch { /* notifications blocked */ }
   }, [activeOrder, t]);

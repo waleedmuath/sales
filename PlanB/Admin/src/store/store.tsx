@@ -1,3 +1,5 @@
+import { DEFAULT_BRAND } from '@shared/brand/types.ts'
+import { applyTheme } from '@shared/brand/theme.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { D, type K } from '../lib/i18n'
 import { fmtMoney } from '../lib/format'
@@ -11,7 +13,7 @@ import { EMPTY, fromHistory, type History } from './state'
 const UI_KEY = 'marouf.admin.ui.v1'
 const SCOPE_KEY = 'planb.admin.scope.v1'
 
-const DEFAULT_SETTINGS: Settings = { currency: 'JD', taxRate: 0, tz: 'Asia/Amman', openHour: 7, closeHour: 24, idleOrders: 5, presenceRadius: 150, tableSessionMinutes: 180, nearbyAr: '', nearbyEn: '' }
+const DEFAULT_SETTINGS: Settings = { currency: 'JD', taxRate: 0, tz: 'Asia/Amman', openHour: 7, closeHour: 24, idleOrders: 5, presenceRadius: 150, tableSessionMinutes: 180, nearbyAr: '', nearbyEn: '', brand: DEFAULT_BRAND }
 
 function load<T>(key: string, fallback: T): T {
   try {
@@ -35,7 +37,7 @@ const DEFAULT_BRANCH_LIST: BranchInfo[] = [
     phone: '+962 6 000 0000',
     lat: null,
     lng: null,
-    wifi: { ssid: 'Marouf Coffee - Guest', password: 'marouf@free' },
+    wifi: { ssid: DEFAULT_BRAND.wifiSsid, password: DEFAULT_BRAND.wifiPassword },
     mode: 'open',
     callKey: 'dev-call-key',
     created: Date.now() - 30 * 86400000,
@@ -51,6 +53,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [signedIn, setSignedIn] = useState(() => !!getToken())
   const [services, setServices] = useState<Services | null>(null)
   const [settings, setSettingsState] = useState<Settings>(DEFAULT_SETTINGS)
+  useEffect(() => { applyTheme({ ...DEFAULT_BRAND, ...settings.brand }, document, false) }, [settings.brand])
   const [branchList, setBranchList] = useState<BranchInfo[]>(() => DEFAULT_BRANCH_LIST)
   const [scope, setScopeState] = useState<string>(() => load<string>(SCOPE_KEY, 'all'))
   const [data, setData] = useState<DataState>(EMPTY)

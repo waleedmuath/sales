@@ -1,12 +1,13 @@
 import type { Pair } from '../shared/strings'
 
 /** Every screen of the system, each on its own route so a device can open just its own (`#/kitchen`). */
-export interface ScreenInfo { id: string; ready: boolean; name: Pair; about: Pair; /** behind the manager's PIN, listed under Management */ manager?: boolean }
+export interface ScreenInfo { id: string; ready: boolean; name: Pair; about: Pair; /** behind the manager's PIN, listed under Management */ manager?: boolean; /** only in a hotel venue */ hotel?: boolean }
 
 export const SCREENS = [
   { id: 'cashier', ready: true, name: ['الكاشير', 'Cashier'], about: ['إنشاء الطلب وإرساله للمطبخ، وإلغاء الطلبات المفتوحة', 'Take orders, send them to the kitchen, cancel open ones'] },
   { id: 'kitchen', ready: true, name: ['المطبخ', 'Kitchen'], about: ['تذاكر الطلبات من الجديد حتى الجاهز مع تنبيه صوتي', 'Order tickets from new to ready, with an alert sound'] },
   { id: 'waiter', ready: true, name: ['النادل', 'Waiter'], about: ['الطاولات ونداءات الضيوف وتسليم الطلبات الجاهزة', 'Tables, guest calls and handing over ready orders'] },
+  { id: 'reception', ready: true, hotel: true, name: ['الاستقبال', 'Reception'], about: ['حساب كل غرفة وتسويته عند المغادرة', 'Each room\'s folio, settled at checkout'] },
   { id: 'display', ready: true, name: ['شاشة العملاء', 'Customer display'], about: ['أرقام الطلبات الجاهزة وسلة الكاشير الحية', 'Ready order numbers and the cashier\'s live basket'] },
   { id: 'check-in', ready: true, name: ['تسجيل الحضور', 'Check in'], about: ['شاشة الدخول والخروج بالرمز السري', 'Staff check in and out with a PIN'] },
   { id: 'attendance', ready: true, manager: true, name: ['الحضور والورديات', 'Attendance'], about: ['الورديات اليوم وتقارير ساعات العمل', 'Today\'s shifts and hours reports'] },

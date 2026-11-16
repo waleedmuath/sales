@@ -1,3 +1,4 @@
+import { brandOf } from '../../shared/branch'
 import { itemName, milkName } from '../../data/menu/menu'
 import { MODE_NAMES } from '@shared/staff/modes.ts'
 import { fmtMoney } from '../../shared/money'
@@ -18,19 +19,19 @@ export function CustomerFacing() {
   const time = new Date(now).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' })
 
   if (mode === 'closed') {
-    return <div className="disp shut"><img src="emblem.png" alt="" width="96" height="96" /><h1>{MODE_NAMES.closed[0]}</h1><p>{MODE_NAMES.closed[1]}</p></div>
+    return <div className="disp shut"><img src="/media/emblem.png" alt="" width="96" height="96" /><h1>{MODE_NAMES.closed[0]}</h1><p>{MODE_NAMES.closed[1]}</p></div>
   }
 
   return (
     <div className="cf">
       <header className="disp-top">
-        <img src="emblem.png" alt="" width="52" height="52" />
-        <div className="disp-brand"><b>معروف كوفي</b><span>Marouf Coffee</span></div>
+        <img src="/media/emblem.png" alt="" width="52" height="52" />
+        <div className="disp-brand"><b>{brandOf().nameAr}</b><span>{brandOf().nameEn}</span></div>
         <time className="disp-clock">{time}</time>
       </header>
       <main className="cf-main">
         {!basket ? (
-          <p className="cf-idle">أهلاً بكم في معروف <span>Welcome to Marouf</span></p>
+          <p className="cf-idle">أهلاً بكم في {brandOf().shortAr} <span>Welcome to {brandOf().shortEn}</span></p>
         ) : (
           <aside className="disp-basket" aria-label="Your order">
             {g && (

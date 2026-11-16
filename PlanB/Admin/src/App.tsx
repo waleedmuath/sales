@@ -13,10 +13,11 @@ import { Messages } from './pages/Messages'
 import { Overview } from './pages/Overview'
 import { Reports } from './pages/Reports'
 import { Settings } from './pages/Settings'
+import { Appearance } from './pages/Appearance'
 import { useStore } from './store/context'
 
 const ICONS: Record<(typeof ROUTES)[number], IconName> = {
-  branches: 'store', overview: 'home', reports: 'chart', insights: 'clock', feedback: 'star', menu: 'book', customers: 'orders', messages: 'bell', settings: 'sliders'
+  branches: 'store', overview: 'home', reports: 'chart', insights: 'clock', feedback: 'star', menu: 'book', appearance: 'palette', customers: 'orders', messages: 'bell', settings: 'sliders'
 }
 /** Pages that analyse orders: they follow the branch chosen at the top (or every branch). */
 const SCOPED: readonly Route[] = ['overview', 'reports', 'insights', 'feedback']
@@ -24,7 +25,7 @@ const SCOPED: readonly Route[] = ['overview', 'reports', 'insights', 'feedback']
 export function App() {
   const [route, , param] = useRoute()
   const [menu, setMenu] = useState(false)
-  const { t, lang, setLang, theme, setTheme, link, toastMsg, signedIn, scope, setScope, branchList, name } = useStore()
+  const { t, lang, setLang, theme, setTheme, link, toastMsg, signedIn, scope, setScope, branchList, name, settings } = useStore()
 
   useEffect(() => { window.scrollTo(0, 0) }, [route])
 
@@ -32,15 +33,15 @@ export function App() {
 
   const page = {
     branches: param ? <BranchDetail id={param} /> : <Branches />, overview: <Overview />, reports: <Reports />, insights: <Insights />,
-    feedback: <Feedback />, menu: <MenuEditor />, customers: <Customers />, messages: <Messages />, settings: <Settings />, setup: <BranchSetup id={param} />
+    feedback: <Feedback />, menu: <MenuEditor />, appearance: <Appearance />, customers: <Customers />, messages: <Messages />, settings: <Settings />, setup: <BranchSetup id={param} />
   }[route]
 
   return (
     <div className={`shell${menu ? ' menu-open' : ''}`}>
       <aside className="side">
         <div className="brand">
-          <img src="/emblem.png" alt="" width="34" height="34" />
-          <div><b>Marouf</b><span>{t('ownerConsole')}</span></div>
+          <img src="/media/emblem.png" alt="" width="34" height="34" />
+          <div><b>{settings.brand.shortEn}</b><span>{t('ownerConsole')}</span></div>
         </div>
         <nav className="nav" aria-label={t('mainNav')}>
           {ROUTES.map(r => (

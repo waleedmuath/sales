@@ -22,6 +22,7 @@ import { useMenuSync } from '../data/menu/useMenuSync'
 import { useHeartbeat } from '../shared/useHeartbeat'
 import { BranchGate } from '../shared/BranchGate'
 import { Home } from './Home'
+import { Reception } from '../screens/reception/Reception'
 import { Manage } from './Manage'
 import { useRoute } from './route'
 import { SCREEN_LIST, type ScreenId } from './screens'
@@ -31,6 +32,7 @@ const VIEWS: Record<ScreenId, () => ReactElement> = {
   kitchen: () => <Kitchen />,
   waiter: () => <Waiter />,
   display: () => <CustomerDisplay />,
+  reception: () => <Reception />,
   customer: () => <CustomerFacing />,
   manage: () => <Manage />,
   'check-in': () => <CheckIn />,

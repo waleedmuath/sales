@@ -4,7 +4,8 @@ import type { BasketGuest, Guest } from '../customers/types.ts'
 export type OrderStatus = 'received' | 'preparing' | 'ready' | 'done'
 export const ORDER_STATUSES: readonly OrderStatus[] = ['received', 'preparing', 'ready', 'done']
 
-export type PayMethod = 'cash' | 'card'
+/** 'room': charged to the guest's hotel room, settled at reception on checkout (hotel venues only) */
+export type PayMethod = 'cash' | 'card' | 'room'
 
 /** Who made the order. */
 export type OrderSource = 'cashier' | 'guest' | 'waiter'

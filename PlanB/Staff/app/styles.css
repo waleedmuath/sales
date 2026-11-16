@@ -181,3 +181,24 @@ a.card:hover { border-color: var(--gold); }
 .pair-code b { font-family: var(--f-mono); font-size: 34px; letter-spacing: .18em; color: var(--gold-ink, var(--gold)); }
 .days { display: flex; flex-wrap: wrap; gap: 6px 14px; border: 0; padding: 0; margin: 0; }
 .days legend { margin-bottom: 6px; font-weight: 600; }
+
+/* hotel reception: one card per room with an open folio */
+.rc-note { margin: 18px 0; color: var(--ink-2); font-size: 16px; }
+.rc-note.bad { color: var(--danger); }
+.rc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; align-items: start; }
+.rc-room { background: var(--surface); border-radius: var(--r-card); box-shadow: var(--shadow); padding: 16px; display: grid; gap: 12px; }
+.rc-room > header { display: flex; align-items: baseline; gap: 10px; }
+.rc-room > header h2 { font-size: 22px; margin: 0; }
+.rc-room > header span { color: var(--ink-2); font-size: 13px; }
+.rc-room > header b { margin-inline-start: auto; font-size: 22px; color: var(--gold-ink); }
+.rc-room ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.rc-room li { padding: 8px 10px; border-radius: 10px; background: var(--fill); display: grid; gap: 2px; }
+.rc-room li div { display: flex; gap: 8px; align-items: baseline; }
+.rc-room li time { color: var(--ink-2); font-size: 12px; }
+.rc-room li span { margin-inline-start: auto; font-weight: 600; }
+.rc-room li small { color: var(--ink-2); }
+.rc-pay { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+/* the venue's look (Admin → Appearance): its ornament, faint, behind every screen, and its typeface on the headings */
+body { background-image: var(--pat-page, none); }
+h1, h2 { font-family: var(--f-brand, inherit); }

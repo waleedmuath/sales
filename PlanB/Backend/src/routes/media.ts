@@ -1,5 +1,7 @@
 import type { Env } from '../env.ts'
 import { fail, json, type Ctx, type Router } from '../lib/http.ts'
+import { getSettings } from '../lib/settings.ts'
+import { customBrand, initialEmblem } from '../../../Shared/brand/types.ts'
 
 /*
   Pictures, videos and music the café uploads (screens, menu photos, the sound system), kept in R2 and served at /media/<name>.
@@ -9,6 +11,7 @@ import { fail, json, type Ctx, type Router } from '../lib/http.ts'
 
 const TYPES: Record<string, string> = {
   mp4: 'video/mp4', webm: 'video/webm', mov: 'video/quicktime', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', gif: 'image/gif',
+  glb: 'model/gltf-binary',
   mp3: 'audio/mpeg', m4a: 'audio/mp4', aac: 'audio/aac', ogg: 'audio/ogg', wav: 'audio/wav'
 }
 const MAX_BYTES = 200 * 1024 * 1024
@@ -36,6 +39,22 @@ export function mediaRoutes(r: Router<Env>) {
   r.get('/media/:name', async c => {
     const name = c.params.name
     if (!/^[\w.-]+$/.test(name)) fail(404, 'not found')
+    // the venue's logo: every app asks for /media/emblem.png and gets what the owner uploaded, or the built-in one
+    if (name === 'emblem.png') {
+      const brand = (await getSettings(c.env)).brand
+      const logo = brand.logo.replace('/media/', '')
+      const own = logo ? await c.env.MEDIA.get(logo) : null
+      if (own) {
+        const h = new Headers()
+        own.writeHttpMetadata(h)
+        h.set('Cache-Control', 'no-cache')
+        h.set('ETag', own.httpEtag)
+        return new Response(own.body, { headers: h })
+      }
+      // a venue of its own with no logo yet gets its initial, not the demo venue's emblem
+      if (customBrand(brand)) return new Response(initialEmblem(brand), { headers: { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': 'no-cache' } })
+      return c.env.ASSETS.fetch(new Request(new URL('/emblem.png', c.url), c.req))
+    }
     const range = c.req.headers.get('Range')
     const obj = await c.env.MEDIA.get(name, range ? { range: c.req.headers } : undefined)
     if (!obj) return c.env.ASSETS.fetch(new Request(new URL(`/${name}`, c.url), c.req))

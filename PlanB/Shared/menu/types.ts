@@ -58,13 +58,19 @@ export interface MenuItem extends Named {
 /**
  * One photo of the item with its background cut away (a PNG/WebP with transparency, in R2), and how it
  * was taken: 'cup' from the side (spun into a round body), 'plate' from above (raised into a relief).
+ * Or 'glb': a real model file built in Admin from 1–4 phone photos taken around the item.
  */
 export interface Model3D {
   src: string
-  kind: 'cup' | 'plate'
+  kind: 'cup' | 'plate' | 'glb'
   /** how high the relief of a plate rises, 0.1–0.8 */
   depth?: number
+  /** what the item is made of: a cut-out picture and a name each. The guest takes the item apart to see them */
+  layers?: Model3DLayer[]
 }
+
+export interface Model3DLayer { src: string; ar: string; en: string }
+export const MAX_LAYERS = 8
 
 export type CategoryKind = 'drink' | 'food'
 

@@ -42,6 +42,7 @@ export const S = {
   toPay: ['حصّل الدفع', 'Collect payment'],
   paidCash: ['دفع نقداً', 'Paid cash'],
   paidCard: ['دفع بطاقة', 'Paid by card'],
+  paidRoom: ['على حساب الغرفة', 'Charge to room'],
   closeTable: ['إغلاق الطاولة', 'Close the table'],
   closeConfirm: ['أغلق الطاولة', 'Close the table'],
   closeUnpaid: ['تنبيه: {n} طلب لم يُدفع بعد على هذه الطاولة', 'Careful: {n} order(s) at this table are not paid yet'],

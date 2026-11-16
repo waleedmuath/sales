@@ -6,6 +6,7 @@ import { all, batch, first, parse, run, stmt } from '../lib/db.ts'
 import { fail } from '../lib/http.ts'
 import { bump, emit } from './branch.ts'
 import { toOrder, settleOrder, type OrderRow } from './orders.ts'
+import { payAllowed } from '../lib/settings.ts'
 
 /*
   The shared table bill (see Shared/bills/logic.ts): its stored state per table (how it is split, who
@@ -47,7 +48,7 @@ export async function getBill(env: Env, branchId: string, table: string): Promis
   ])
   return computeBill({
     table, orders: rows.map(toOrder), state, guests,
-    payments: payments.map(p => ({ ...p, method: p.method === 'card' ? 'card' : 'cash' }) as BillPayment)
+    payments: payments.map(p => ({ ...p, method: p.method === 'card' || p.method === 'room' ? p.method : 'cash' }) as BillPayment)
   })
 }
 
@@ -103,7 +104,7 @@ export async function requestBill(env: Env, branchId: string, table: string, mem
  * given); when the whole bill is, every order is, and the table's bill starts fresh.
  */
 export async function payShare(env: Env, branchId: string, table: string, share: string, method: unknown): Promise<{ bill: TableBill; stamped: string[] }> {
-  if (method !== 'cash' && method !== 'card') fail(400, 'bad pay')
+  if (!(await payAllowed(env, method))) fail(400, 'bad pay')
   const bill = await getBill(env, branchId, table)
   if (!bill.orders) fail(409, 'nothing to pay')
   const target = share === 'all' ? null : bill.shares.find(s => s.key === share) ?? fail(404, 'unknown share')

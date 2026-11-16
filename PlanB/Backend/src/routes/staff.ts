@@ -20,12 +20,12 @@ import { hashPin, randomDigits } from '../lib/crypto.ts'
 import { all, batch, first, parse, run, stmt } from '../lib/db.ts'
 import { fail, json, num, readJson, text, versioned, type Ctx, type Router } from '../lib/http.ts'
 import { ipOf, limit } from '../lib/rate.ts'
-import { clockOf, getSettings } from '../lib/settings.ts'
+import { clockOf, currentBrand, getSettings } from '../lib/settings.ts'
 import { bump, emit, getBranch, modeOf, tablesOf } from '../store/branch.ts'
 import { customerByPhone, getCustomer } from '../store/customers.ts'
 import { texts } from '../messaging/texts.ts'
 import { getIngredients, getMenu, ingredientMap, menuIndex, stockMoves, stockOf } from '../store/menu.ts'
-import { cancelOrder, createOrder, ordersBetween, releaseOrder, screenOrders, setOrderStatus, settleOrder } from '../store/orders.ts'
+import { cancelOrder, closeFolio, createOrder, openFolios, ordersBetween, releaseOrder, screenOrders, setOrderStatus, settleOrder } from '../store/orders.ts'
 import { audioState, audioTag, controlAudio, saveAudio } from '../store/audio.ts'
 import { closeTableStmts } from '../store/presence.ts'
 import { wasteAdvice } from '../store/waste.ts'
@@ -102,7 +102,7 @@ export function staffRoutes(r: Router<Env>) {
     const { branchId, deviceId, purpose } = await requireDevice(c)
     const b = await getBranch(c.env, branchId)
     const s = await getSettings(c.env)
-    return json({ id: b.id, ar: b.name_ar, en: b.name_en, deviceId, purpose, tables: await tablesOf(c.env, b.id), currency: s.currency, taxRate: s.taxRate, tz: s.tz })
+    return json({ id: b.id, ar: b.name_ar, en: b.name_en, deviceId, purpose, tables: await tablesOf(c.env, b.id), currency: s.currency, taxRate: s.taxRate, tz: s.tz, brand: s.brand })
   })
 
   r.get('/api/orders', async c => {
@@ -130,6 +130,12 @@ export function staffRoutes(r: Router<Env>) {
         lost: lost.map(x => ({ id: x.id, table: x.table_id, ts: x.ts, objects: parse<string[]>(x.objects, []), notified: !!x.notified, status: 'open' }))
       }
     })
+  })
+
+  /** Hotel reception: what every room has charged and not yet settled. */
+  r.get('/api/folios', async c => {
+    const { branchId } = await requireDevice(c)
+    return json({ folios: await openFolios(c.env, branchId) })
   })
 
   /** A table's shared bill, split the way its guests chose, for the waiter and the cashier. */
@@ -297,6 +303,11 @@ async function applyEvent(c: Ctx<Env>, branchId: string, type: string, p: Record
       // the stamp that came with the payment reaches the guest's wallet card
       if (paid.member) c.exec.waitUntil(passChanged(env, [paid.member]).catch(e => console.error('pass', e)))
       return ok({ order: paid.order })
+    }
+
+    case 'folio.close': {
+      // reception settles everything a room charged
+      return ok(await closeFolio(env, branchId, text(p.room, 16), p.pay))
     }
 
     case 'bill.split': {
@@ -576,7 +587,7 @@ async function notifyReady(env: Env, member: string, no: number) {
   try {
     const c = await getCustomer(env, member)
     const body = texts.ready(c.lang, no)
-    await passChanged(env, [member], { title: c.lang === 'en' ? 'Marouf' : 'معروف', body, id: `ready-${no}-${Date.now()}` })
+    await passChanged(env, [member], { title: c.lang === 'en' ? currentBrand().shortEn : currentBrand().shortAr, body, id: `ready-${no}-${Date.now()}` })
   } catch (e) {
     console.error('ready notification', e instanceof Error ? e.message : e)
   }

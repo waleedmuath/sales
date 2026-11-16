@@ -16,10 +16,14 @@ import { NotificationBanner } from './components/NotificationBanner';
 import { Toast } from './components/Toast';
 import { keepFullscreenOnTap } from './utils/fullscreen';
 import { useBackLevels } from './utils/backStack';
+import { PREVIEW } from './constants/cafe';
+
+if (PREVIEW) document.documentElement.classList.add('preview', 'intro-done');
 
 const MainLayout: React.FC = () => {
-  const [introActive, setIntroActive] = useState<boolean>(true);
-  const [introBannerPaused, setIntroBannerPaused] = useState<boolean>(true);
+  // the owner's preview (Admin → Appearance) opens straight on the page, without the opening film
+  const [introActive, setIntroActive] = useState<boolean>(!PREVIEW);
+  const [introBannerPaused, setIntroBannerPaused] = useState<boolean>(!PREVIEW);
   const {
     profileModalOpen,
     profileModalClosing,

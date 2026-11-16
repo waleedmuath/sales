@@ -1,6 +1,7 @@
 import { zoneClock, type Clock } from '../../../Shared/time.ts'
 import type { Env } from '../env.ts'
 import { all, run } from './db.ts'
+import { DEFAULT_BRAND, sanitizeBrand, type Brand } from '../../../Shared/brand/types.ts'
 
 /** Settings of the whole chain. The owner changes them in Admin. */
 export interface Settings {
@@ -24,6 +25,8 @@ export interface Settings {
   /** what a wallet pass says on the lock screen near a branch, when no nearby campaign is running */
   nearbyAr: string
   nearbyEn: string
+  /** who the venue is: names, tagline, links, guest Wi-Fi default. Edited in Admin → Settings → Brand */
+  brand: Brand
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -36,8 +39,9 @@ export const DEFAULT_SETTINGS: Settings = {
   presenceRadius: 150,
   tableSessionMinutes: 180,
   cashierFirst: false,
-  nearbyAr: 'أنت قريب من معروف. بطاقة الولاء جاهزة عند الكاشير',
-  nearbyEn: 'You are near Marouf. Your loyalty card is ready at the till'
+  nearbyAr: `أنت قريب من ${DEFAULT_BRAND.shortAr}. بطاقة الولاء جاهزة عند الكاشير`,
+  nearbyEn: `You are near ${DEFAULT_BRAND.shortEn}. Your loyalty card is ready at the till`,
+  brand: DEFAULT_BRAND
 }
 
 let cache: { at: number; value: Settings } | null = null
@@ -49,6 +53,7 @@ export async function getSettings(env: Env): Promise<Settings> {
   for (const r of rows) {
     if (!(r.key in value)) continue
     try { (value as Record<string, unknown>)[r.key] = JSON.parse(r.value) } catch { /* a broken value keeps the default */ }
+    if (r.key === 'brand') value.brand = sanitizeBrand(value.brand)
   }
   cache = { at: Date.now(), value }
   return value
@@ -72,6 +77,7 @@ export async function saveSettings(env: Env, patch: Partial<Settings>): Promise<
   if (typeof patch.cashierFirst === 'boolean') next.cashierFirst = patch.cashierFirst
   if (str(patch.nearbyAr, 120) !== null) next.nearbyAr = str(patch.nearbyAr, 120)!
   if (str(patch.nearbyEn, 120) !== null) next.nearbyEn = str(patch.nearbyEn, 120)!
+  if (patch.brand !== undefined) next.brand = sanitizeBrand(patch.brand, cur.brand)
   for (const [k, v] of Object.entries(next)) {
     if (JSON.stringify(v) !== JSON.stringify((cur as unknown as Record<string, unknown>)[k])) {
       await run(env, 'INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', k, JSON.stringify(v))
@@ -79,6 +85,15 @@ export async function saveSettings(env: Env, patch: Partial<Settings>): Promise<
   }
   cache = { at: Date.now(), value: next }
   return next
+}
+
+/** The brand of the last settings read (every request reads them first), for code with no env at hand. */
+export const currentBrand = (): Brand => cache?.value.brand ?? DEFAULT_BRAND
+
+/** How money may be taken: cash or card anywhere, and "charge to the room" in a hotel. */
+export async function payAllowed(env: Env, method: unknown): Promise<boolean> {
+  if (method === 'cash' || method === 'card') return true
+  return method === 'room' && (await getSettings(env)).brand.kind === 'hotel'
 }
 
 export async function clockOf(env: Env): Promise<Clock> {

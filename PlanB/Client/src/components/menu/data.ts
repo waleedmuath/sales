@@ -30,7 +30,7 @@ export const COFFEE_ITEMS: CoffeeItemData[] = [];
 export const TREAT_ITEMS: TreatItemData[] = [];
 
 /** A picture for an item the owner added without one. */
-const FALLBACK = { image: asset('emblem.png'), w: 600, h: 600 };
+const FALLBACK = { image: '/media/emblem.png', w: 600, h: 600 };
 
 function view(it: MenuItem): CoffeeItemData {
   const pic = it.image ? { image: it.image.startsWith('/') ? asset(it.image) : it.image, w: it.w ?? 700, h: it.h ?? 766 } : FALLBACK;

@@ -1,3 +1,5 @@
+import { applyTheme } from '@shared/brand/theme.ts'
+import { DEFAULT_BRAND, type Brand } from '@shared/brand/types.ts'
 import { COUNTER } from '@shared/ids.ts'
 import { tableStates as statesOf, type BranchTable, type Call } from '@shared/tables/types.ts'
 import type { SystemOrder } from '@shared/orders/types.ts'
@@ -7,7 +9,10 @@ import type { SystemOrder } from '@shared/orders/types.ts'
   App (BranchGate) before any screen shows, and read by the screens as plain values.
 */
 
-export interface BranchInfo { id: string; ar: string; en: string; deviceId: string; purpose: string; tables: BranchTable[]; currency: string; taxRate: number; tz: string }
+export interface BranchInfo { id: string; ar: string; en: string; deviceId: string; purpose: string; tables: BranchTable[]; currency: string; taxRate: number; tz: string; brand?: Brand }
+
+/** Who the venue is, as the owner set it in Admin (the demo brand until the branch loads). */
+export const brandOf = (): Brand => BRANCH?.brand ?? DEFAULT_BRAND
 
 export { COUNTER }
 export type { Call, BranchTable }
@@ -20,6 +25,7 @@ export let BRANCH: BranchInfo | null = null
 
 export function applyBranch(b: BranchInfo) {
   BRANCH = b
+  if (b.brand) applyTheme({ ...DEFAULT_BRAND, ...b.brand }, document, false)
   TABLES.splice(0, TABLES.length, ...b.tables.map(t => t.id))
   for (const k of Object.keys(TABLE_SEATS)) delete TABLE_SEATS[k]
   for (const t of b.tables) TABLE_SEATS[t.id] = t.seats

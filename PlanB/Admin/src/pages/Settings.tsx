@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { Badge, Card, PageHead, Seg } from '../components/ui'
 import { useStore } from '../store/context'
 import type { Lang, Settings as S, Theme } from '../types'
+import type { Brand, BrandLinks } from '@shared/brand/types.ts'
+
+const LINKS: (keyof BrandLinks)[] = ['website', 'menu', 'review', 'findUs', 'instagram', 'facebook', 'x', 'youtube']
 
 const CURRENCIES = ['JD', 'SAR', 'AED', 'KWD', 'QAR', 'BHD', 'OMR', 'EGP', 'USD']
 const ZONES = ['Asia/Amman', 'Asia/Riyadh', 'Asia/Dubai', 'Asia/Kuwait', 'Asia/Qatar', 'Asia/Bahrain', 'Asia/Muscat', 'Africa/Cairo', 'Europe/Istanbul']
@@ -13,7 +16,9 @@ export function Settings() {
   useEffect(() => setDraft(settings), [settings])
   const set = <K extends keyof S>(k: K, v: S[K]) => setDraft(d => ({ ...d, [k]: v }))
   const changed = JSON.stringify(draft) !== JSON.stringify(settings)
-
+  const setB = <K extends keyof Brand>(k: K, v: Brand[K]) => setDraft(d => ({ ...d, brand: { ...d.brand, [k]: v } }))
+  const setL = (k: keyof BrandLinks, v: string) => setDraft(d => ({ ...d, brand: { ...d.brand, links: { ...d.brand.links, [k]: v } } }))
+  const b = draft.brand
   const service = (ok: boolean | undefined, label: string, hint: string) => (
     <li><span>{label}</span><Badge tone={ok ? 'ok' : 'warn'}>{ok ? t('svcReady') : t('svcMissing')}</Badge>{!ok && <small className="mute">{hint}</small>}</li>
   )
@@ -54,6 +59,31 @@ export function Settings() {
           <p className="mute small">{t('presenceHint')}</p>
           <label className="check"><input type="checkbox" checked={!!draft.cashierFirst} onChange={e => set('cashierFirst', e.target.checked)} />{t('cashierFirst')}</label>
           <p className="mute small">{t('cashierFirstHint')}</p>
+          <button className="btn primary" type="button" disabled={!changed} onClick={() => setSettings(draft)}>{t('save')}</button>
+        </Card>
+
+        <Card title={t('brandCard')}>
+          <p className="mute small">{t('brandHint')}</p>
+          <div className="form-grid">
+            <label className="field"><span>{t('vbNameAr')}</span><input className="input" maxLength={60} value={b.nameAr} onChange={e => setB('nameAr', e.target.value)} /></label>
+            <label className="field"><span>{t('vbNameEn')}</span><input className="input" dir="ltr" maxLength={60} value={b.nameEn} onChange={e => setB('nameEn', e.target.value)} /></label>
+            <label className="field"><span>{t('vbShortAr')}</span><input className="input" maxLength={60} value={b.shortAr} onChange={e => setB('shortAr', e.target.value)} /></label>
+            <label className="field"><span>{t('vbShortEn')}</span><input className="input" dir="ltr" maxLength={60} value={b.shortEn} onChange={e => setB('shortEn', e.target.value)} /></label>
+            <label className="field wide"><span>{t('vbTagAr')}</span><input className="input" maxLength={120} value={b.taglineAr} onChange={e => setB('taglineAr', e.target.value)} /></label>
+            <label className="field wide"><span>{t('vbTagEn')}</span><input className="input" dir="ltr" maxLength={120} value={b.taglineEn} onChange={e => setB('taglineEn', e.target.value)} /></label>
+            <label className="field"><span>{t('vbDomain')}</span><input className="input" dir="ltr" maxLength={60} value={b.domain} onChange={e => setB('domain', e.target.value)} /></label>
+            <label className="field"><span>{t('vbWifiSsid')}</span><input className="input" dir="ltr" maxLength={60} value={b.wifiSsid} onChange={e => setB('wifiSsid', e.target.value)} /></label>
+            <label className="field"><span>{t('vbWifiPass')}</span><input className="input" dir="ltr" maxLength={60} value={b.wifiPassword} onChange={e => setB('wifiPassword', e.target.value)} /></label>
+          </div>
+          <label className="field"><span>{t('vbKind')}</span>
+            <Seg<Brand['kind']> value={b.kind} onChange={v => setB('kind', v)} options={[{ id: 'cafe', label: t('vbCafe') }, { id: 'hotel', label: t('vbHotel') }]} />
+          </label>
+          <p className="mute small">{t('vbKindHint')}</p>
+          <p className="mute small">{t('apMoved')} <a href="#/appearance">{t('nav_appearance')}</a></p>
+          <p className="mute small">{t('vbLinks')}</p>
+          <div className="form-grid">
+            {LINKS.map(k => <label key={k} className="field"><span dir="ltr">{k}</span><input className="input" dir="ltr" maxLength={300} placeholder="https://" value={b.links[k]} onChange={e => setL(k, e.target.value)} /></label>)}
+          </div>
           <button className="btn primary" type="button" disabled={!changed} onClick={() => setSettings(draft)}>{t('save')}</button>
         </Card>
 

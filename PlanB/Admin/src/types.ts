@@ -1,3 +1,4 @@
+import type { Brand } from '@shared/brand/types.ts'
 import type { Ingredient } from '@shared/inventory/types.ts'
 import type { OrderStatus } from '@shared/orders/types.ts'
 
@@ -24,7 +25,7 @@ export interface Order {
   lines: OrderLine[]
   total: number
   cogs: number
-  pay: 'cash' | 'card'
+  pay: 'cash' | 'card' | 'room'
   /** ingredient quantities consumed by this order, frozen when it was placed */
   usage: Record<string, number>
   readyTs?: number
@@ -72,6 +73,8 @@ export interface Settings {
   cashierFirst?: boolean
   nearbyAr: string
   nearbyEn: string
+  /** who the venue is: names, tagline, links, Wi-Fi default */
+  brand: Brand
 }
 
 export type Period = 'day' | 'week' | 'month' | 'custom'

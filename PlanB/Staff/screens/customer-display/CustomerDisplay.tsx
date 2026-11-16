@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { itemName, milkName } from '../../data/menu/menu'
 import { isOpen } from '@shared/orders/types.ts'
 import { useOrders } from '../../data/orders/useOrders'
-import { COUNTER } from '../../shared/branch'
+import { brandOf, COUNTER } from '../../shared/branch'
 import { MODE_NAMES } from '@shared/staff/modes.ts'
 import { playTone } from '../../notifications/sound'
 import { useAudioArmed } from '../../notifications/useAudioArmed'
@@ -38,7 +38,7 @@ export function CustomerDisplay({ quiet = false }: { quiet?: boolean }) {
   if (mode === 'closed') {
     return (
       <div className="disp shut">
-        <img src="emblem.png" alt="" width="96" height="96" />
+        <img src="/media/emblem.png" alt="" width="96" height="96" />
         <h1>{MODE_NAMES.closed[0]}</h1>
         <p>{MODE_NAMES.closed[1]}</p>
       </div>
@@ -48,8 +48,8 @@ export function CustomerDisplay({ quiet = false }: { quiet?: boolean }) {
   return (
     <div className={`disp${basket ? ' with-basket' : ''}`}>
       <header className="disp-top">
-        <img src="emblem.png" alt="" width="52" height="52" />
-        <div className="disp-brand"><b>معروف كوفي</b><span>Marouf Coffee</span></div>
+        <img src="/media/emblem.png" alt="" width="52" height="52" />
+        <div className="disp-brand"><b>{brandOf().nameAr}</b><span>{brandOf().nameEn}</span></div>
         {mode !== 'open' && <span className={`mode-badge ${mode}`}>{MODE_NAMES[mode][0]} · {MODE_NAMES[mode][1]}</span>}
         <time className="disp-clock">{time}</time>
       </header>

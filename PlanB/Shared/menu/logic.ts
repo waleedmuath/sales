@@ -165,7 +165,14 @@ function parseModel3d(v: unknown): Model3D | undefined {
   const src = text(x.src, 300)
   if (!src.startsWith('/media/')) return undefined
   const depth = num(x.depth, 0.1, 0.8)
-  return { src, kind: x.kind === 'plate' ? 'plate' : 'cup', ...(depth !== null ? { depth } : {}) }
+  const layers = (Array.isArray(x.layers) ? x.layers : []).slice(0, 8).map(l => {
+    const o = (l && typeof l === 'object' ? l : {}) as Record<string, unknown>
+    const ar = text(o.ar, 40), en = text(o.en, 40)
+    return { src: text(o.src, 300), ar: ar || en, en: en || ar }
+  }).filter(l => /^\/media\/[\w.-]+$/.test(l.src) && l.ar)
+  const more = layers.length ? { layers } : {}
+  if (x.kind === 'glb') return /\.glb$/.test(src) ? { src, kind: 'glb', ...more } : undefined
+  return { src, kind: x.kind === 'plate' ? 'plate' : 'cup', ...(depth !== null ? { depth } : {}), ...more }
 }
 
 /**

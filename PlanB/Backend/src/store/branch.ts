@@ -4,6 +4,7 @@ import { isMode, MODES, type Mode, type ModeState } from '../../../Shared/staff/
 import type { Env } from '../env.ts'
 import { all, first, stmt } from '../lib/db.ts'
 import { fail } from '../lib/http.ts'
+import { currentBrand } from '../lib/settings.ts'
 
 export interface BranchRow {
   id: string
@@ -34,7 +35,7 @@ export interface BranchRow {
 /** What anyone may know about a branch: the guest's app lists these. */
 export const publicBranch = (b: BranchRow) => ({
   id: b.id, ar: b.name_ar, en: b.name_en, address: b.address, phone: b.phone, lat: b.lat, lng: b.lng,
-  wifi: { ssid: b.wifi_ssid || 'Marouf Coffee - Guest', password: b.wifi_password || 'marouf@free' }, mode: b.mode
+  wifi: { ssid: b.wifi_ssid || currentBrand().wifiSsid, password: b.wifi_password || currentBrand().wifiPassword }, mode: b.mode
 })
 
 export async function getBranch(env: Env, id: string): Promise<BranchRow> {

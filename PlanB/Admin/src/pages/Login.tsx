@@ -5,7 +5,7 @@ import { useStore } from '../store/context'
 
 /** The owner signs in with a phone number listed as an owner (OWNER_PHONES) and the code sent to it by SMS. */
 export function Login() {
-  const { t, signIn, lang, setLang } = useStore()
+  const { t, signIn, lang, setLang, settings } = useStore()
   const [phone, setPhone] = useState('')
   const [sentTo, setSentTo] = useState<string | null>(null)
   const [code, setCode] = useState('')
@@ -29,7 +29,7 @@ export function Login() {
 
   return (
     <div className="login">
-      <Card title={<span className="login-brand"><img src="/emblem.png" alt="" width="34" height="34" />Marouf · {t('ownerConsole')}</span>}
+      <Card title={<span className="login-brand"><img src="/media/emblem.png" alt="" width="34" height="34" />{settings.brand.shortEn} · {t('ownerConsole')}</span>}
         action={<button className="icon-btn" type="button" onClick={() => setLang(lang === 'ar' ? 'en' : 'ar')}><span className="lang-t">{lang === 'ar' ? 'EN' : 'ع'}</span></button>}>
         {!sentTo ? (
           <form className="form-grid one" onSubmit={e => { e.preventDefault(); void send() }}>

@@ -5,6 +5,8 @@
             real round body, so the guest can turn it all the way round.
   - 'plate' (photo from above: a plate, a bowl, a board): the cut-out is raised into a relief, thicker
             in the middle, with the photo's light and shade as texture.
+  - 'glb'   (built in Admin from 1–4 phone photos around the item): a real model in a .glb file, read
+            here by a small parser that understands the files this system writes.
   Returns a function that stops it. Without WebGL it does nothing and returns false, so the caller keeps the photo.
 */
 
@@ -169,29 +171,98 @@ void main(){vn=n;vt=t;vp=p;gl_Position=M*vec4(p,1.);}`
 const FS = `precision mediump float;uniform sampler2D T;uniform int mode;uniform vec3 eye;varying vec3 vn;varying vec2 vt;varying vec3 vp;
 void main(){
  if(mode==2){float d=length(vt*2.-1.);gl_FragColor=vec4(0.,0.,0.,.28*(1.-smoothstep(.2,1.,d)));return;}
- vec4 c=texture2D(T,vt);if(mode==1&&c.a<.5)discard;
+ vec4 c=texture2D(T,vt);if(mode==1&&c.a<.5)discard;if(mode==4){if(c.a<.5)discard;gl_FragColor=vec4(c.rgb,1.);return;}if(mode==3&&c.a<.04)discard;
  vec3 N=normalize(vn);if(!gl_FrontFacing)N=-N;vec3 L=normalize(vec3(.5,1.,.7));vec3 V=normalize(eye-vp);
  float df=max(dot(N,L),0.);float sp=pow(max(dot(reflect(-L,N),V),0.),24.)*.18;
- gl_FragColor=vec4(c.rgb*(.55+.6*df)+sp,1.);}`
+ gl_FragColor=vec4(c.rgb*(.55+.6*df)+sp,mode==3?c.a:1.);}`
 
-export interface Viewer3D { stop: () => void }
+export interface Viewer3D {
+  stop: () => void
+  /** how many ingredient pictures loaded (0: nothing to take apart) */
+  layers: number
+  /** takes the item apart: its ingredients fly out into a ring around it; false puts it back together */
+  explode: (on: boolean) => void
+}
+
+const picture = (src: string) => new Promise<HTMLImageElement | null>(done => {
+  const el = new Image()
+  el.crossOrigin = 'anonymous'
+  el.onload = () => done(el)
+  el.onerror = () => done(null)
+  el.src = src
+})
+/** The ingredient pictures of the model; one that fails to load is left out. */
+const layerPics = async (model: Model3D) => (await Promise.all((model.layers ?? []).map(l => picture(l.src)))).filter((x): x is HTMLImageElement => !!x)
 
 /** Draws `model` into `canvas` and lets the guest turn it with a finger or the mouse. */
 export function mount3D(canvas: HTMLCanvasElement, model: Model3D, src = model.src): Promise<Viewer3D | false> {
   const gl = canvas.getContext('webgl', { antialias: true, alpha: true, premultipliedAlpha: false })
   if (!gl) return Promise.resolve(false)
+  if (model.kind === 'glb') {
+    return fetch(src).then(r => { if (!r.ok) throw new Error('fetch'); return r.arrayBuffer() }).then(readGlb)
+      .then(async parts => start(gl, canvas, { cup: true, height: parts.height, parts: parts.parts, layers: await layerPics(model) }) as Viewer3D | false).catch(() => false)
+  }
   return new Promise(done => {
     const img = new Image()
     img.crossOrigin = 'anonymous'
     img.onerror = () => done(false)
-    img.onload = () => {
-      try { done(start(gl, canvas, model, img)) } catch { done(false) }
+    img.onload = async () => {
+      const layers = await layerPics(model)
+      try {
+        const cup = model.kind === 'cup'
+        const built = cup ? cupMesh(img) : { mesh: plateMesh(img, model.depth ?? 0.35), height: 0.4, tex: img }
+        done(start(gl, canvas, { cup, height: built.height, parts: [{ mesh: built.mesh, tex: built.tex, mode: cup ? 0 : 1 }], layers }))
+      } catch { done(false) }
     }
     img.src = src
   })
 }
 
-function start(gl: WebGLRenderingContext, canvas: HTMLCanvasElement, model: Model3D, img: HTMLImageElement): Viewer3D {
+interface Part { mesh: Mesh; tex: TexImageSource; mode: number }
+interface Scene { cup: boolean; height: number; parts: Part[]; layers: HTMLImageElement[] }
+
+/**
+ * Reads a .glb written by the photo builder (Admin): every mesh has positions, texture coordinates,
+ * indices and one picture inside the file. The model is set on the ground, centred, and scaled so its
+ * widest point is one unit from the middle, like a spun cup.
+ */
+async function readGlb(buf: ArrayBuffer): Promise<{ parts: Part[]; height: number }> {
+  const dv = new DataView(buf)
+  if (dv.getUint32(0, true) !== 0x46546c67) throw new Error('not glb')
+  const jsonLen = dv.getUint32(12, true)
+  const doc = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jsonLen)))
+  const bin = 20 + jsonLen + 8
+  const view = (i: number) => { const v = doc.bufferViews[i]; return { at: bin + (v.byteOffset ?? 0), len: v.byteLength as number } }
+  const floats = (a: number) => { const acc = doc.accessors[a], v = view(acc.bufferView), n = acc.count * (acc.type === 'VEC3' ? 3 : 2); return Array.from(new Float32Array(buf.slice(v.at + (acc.byteOffset ?? 0), v.at + (acc.byteOffset ?? 0) + n * 4))) }
+  const ints = (a: number) => { const acc = doc.accessors[a], v = view(acc.bufferView), at = v.at + (acc.byteOffset ?? 0); return Array.from(acc.componentType === 5125 ? new Uint32Array(buf.slice(at, at + acc.count * 4)) : new Uint16Array(buf.slice(at, at + acc.count * 2))) }
+  const picture = async (i: number): Promise<TexImageSource> => {
+    const im = doc.images[i], v = view(im.bufferView)
+    const url = URL.createObjectURL(new Blob([new Uint8Array(buf, v.at, v.len)], { type: im.mimeType }))
+    try {
+      return await new Promise<HTMLImageElement>((ok, no) => { const el = new Image(); el.onload = () => ok(el); el.onerror = () => no(new Error('picture')); el.src = url })
+    } finally { setTimeout(() => URL.revokeObjectURL(url), 5000) }
+  }
+  const parts: Part[] = []
+  for (const m of doc.meshes as { primitives: { attributes: Record<string, number>; indices: number; material: number }[] }[]) {
+    for (const pr of m.primitives) {
+      const mat = doc.materials?.[pr.material], ti = mat?.pbrMetallicRoughness?.baseColorTexture?.index
+      const t = ti === undefined ? null : doc.textures[ti]
+      const src = t ? (t.extensions?.EXT_texture_webp?.source ?? t.source) : undefined
+      if (src === undefined) continue
+      parts.push({ mesh: { pos: floats(pr.attributes.POSITION), uv: floats(pr.attributes.TEXCOORD_0), idx: ints(pr.indices) }, tex: await picture(src), mode: 3 })
+    }
+  }
+  if (!parts.length) throw new Error('empty glb')
+  let minY = Infinity, maxY = -Infinity, far = 0, cx = 0, cz = 0, n = 0
+  for (const p of parts) for (let i = 0; i < p.mesh.pos.length; i += 3) { cx += p.mesh.pos[i]; cz += p.mesh.pos[i + 2]; n++; minY = Math.min(minY, p.mesh.pos[i + 1]); maxY = Math.max(maxY, p.mesh.pos[i + 1]) }
+  cx /= n; cz /= n
+  for (const p of parts) for (let i = 0; i < p.mesh.pos.length; i += 3) far = Math.max(far, Math.hypot(p.mesh.pos[i] - cx, p.mesh.pos[i + 2] - cz))
+  const k = 1 / (far || 1)
+  for (const p of parts) for (let i = 0; i < p.mesh.pos.length; i += 3) { p.mesh.pos[i] = (p.mesh.pos[i] - cx) * k; p.mesh.pos[i + 1] = (p.mesh.pos[i + 1] - minY) * k; p.mesh.pos[i + 2] = (p.mesh.pos[i + 2] - cz) * k }
+  return { parts, height: (maxY - minY) * k }
+}
+
+function start(gl: WebGLRenderingContext, canvas: HTMLCanvasElement, scene: Scene): Viewer3D {
   const sh = (type: number, s: string) => { const o = gl.createShader(type)!; gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(o) ?? 'shader'); return o }
   const prog = gl.createProgram()!
   gl.attachShader(prog, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, FS)); gl.linkProgram(prog)
@@ -199,12 +270,14 @@ function start(gl: WebGLRenderingContext, canvas: HTMLCanvasElement, model: Mode
   gl.useProgram(prog)
   gl.getExtension('OES_element_index_uint')
 
-  const cup = model.kind === 'cup'
-  const built = cup ? cupMesh(img) : { mesh: plateMesh(img, model.depth ?? 0.35), height: 0.4, tex: img }
-  const tex = gl.createTexture()
-  gl.bindTexture(gl.TEXTURE_2D, tex)
-  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, built.tex)
-  for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
+  const cup = scene.cup, built = { height: scene.height }
+  const texture = (src: TexImageSource) => {
+    const tex = gl.createTexture()
+    gl.bindTexture(gl.TEXTURE_2D, tex)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src)
+    for (const [k, v] of [[gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE], [gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR]]) gl.texParameteri(gl.TEXTURE_2D, k, v)
+    return tex
+  }
 
   const size = cup ? Math.max(1, built.height / 2) * 1.25 : 1.3
   const shadow: Mesh = { pos: [-size, 0, -size, size, 0, -size, -size, 0, size, size, 0, size], uv: [0, 0, 1, 0, 0, 1, 1, 1], idx: [0, 2, 1, 1, 2, 3] }
@@ -216,7 +289,15 @@ function start(gl: WebGLRenderingContext, canvas: HTMLCanvasElement, model: Mode
     const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint32Array(m.idx), gl.STATIC_DRAW)
     return { p: buf(new Float32Array(m.pos)), n: buf(normals(m)), t: buf(new Float32Array(m.uv)), ib, count: m.idx.length }
   }
-  const objs = [{ g: upload(shadow), mode: 2 }, { g: upload(built.mesh), mode: cup ? 0 : 1 }]
+  const first = texture(scene.parts[0].tex)
+  const objs = [{ g: upload(shadow), mode: 2, tex: first }, ...scene.parts.map((p, i) => ({ g: upload(p.mesh), mode: p.mode, tex: i ? texture(p.tex) : first }))]
+
+  // the ingredients: each a picture standing upright, hidden inside the item until it is taken apart
+  const layers = scene.layers.map(img => {
+    const w = 0.78, h = Math.min(1.1, w * (img.naturalHeight / Math.max(1, img.naturalWidth)))
+    return { g: upload({ pos: [-w / 2, h / 2, 0, w / 2, h / 2, 0, -w / 2, -h / 2, 0, w / 2, -h / 2, 0], uv: [0, 0, 1, 0, 0, 1, 1, 1], idx: [0, 2, 1, 1, 2, 3] }), tex: texture(img) }
+  })
+  let apart = 0, apartTo = 0
 
   // turning: drag to spin and tilt, it keeps spinning slowly on its own until touched
   let yaw = 0.5, pitch = cup ? 0.22 : 0.7, dist = cup ? 2.2 + built.height * 1.3 : 4.2, vel = 0.004, drag: { x: number; y: number } | null = null, idle = 0
@@ -243,23 +324,42 @@ function start(gl: WebGLRenderingContext, canvas: HTMLCanvasElement, model: Mode
     if (!drag) { yaw += vel; vel = vel * 0.95 + (now - idle > 1500 ? 0.004 : 0) * 0.05 }
     const at: V3 = [0, cup ? built.height / 2 : 0.1, 0]
     // a tall, narrow screen (a phone) needs the camera further back to fit the item's width
-    const far = dist * Math.max(1, 0.85 / (W / Math.max(1, H)))
+    apart += (apartTo - apart) * 0.09
+    const far = dist * Math.max(1, 0.85 / (W / Math.max(1, H))) * (1 + 0.7 * apart)
     const eye: V3 = [at[0] + far * Math.cos(pitch) * Math.sin(yaw), at[1] + far * Math.sin(pitch), at[2] + far * Math.cos(pitch) * Math.cos(yaw)]
     gl.viewport(0, 0, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
-    gl.uniformMatrix4fv(U.M, false, mul(persp(0.7, W / Math.max(1, H), 0.05, 50), lookAt(eye, at)))
+    const VP = mul(persp(0.7, W / Math.max(1, H), 0.05, 50), lookAt(eye, at))
+    gl.uniformMatrix4fv(U.M, false, VP)
     gl.uniform3fv(U.eye, eye)
     for (const o of objs) {
       gl.uniform1i(U.mode, o.mode)
+      gl.bindTexture(gl.TEXTURE_2D, o.tex)
       gl.depthMask(o.mode !== 2)
       for (const [k, b, n] of [['p', o.g.p, 3], ['n', o.g.n, 3], ['t', o.g.t, 2]] as const) { const l = loc[k]; if (l < 0) continue; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, n, gl.FLOAT, false, 0, 0) }
       gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, o.g.ib)
       gl.drawElements(gl.TRIANGLES, o.g.count, gl.UNSIGNED_INT, 0)
+    }
+    if (apart > 0.01) {
+      // a ring around the item, a little above its middle; every picture keeps facing the guest
+      const R = 1.75 * apart, s = apart, cy = Math.cos(yaw), sy = Math.sin(yaw), mid = (cup ? built.height / 2 : 0.1) + 0.25
+      gl.uniform1i(U.mode, 4); gl.depthMask(true)
+      layers.forEach((l, k) => {
+        const a = (k / layers.length) * Math.PI * 2 + 0.6
+        const model = new Float32Array([s * cy, 0, -s * sy, 0, 0, s, 0, 0, s * sy, 0, s * cy, 0, R * Math.sin(a), mid + (k % 2 ? 0.28 : -0.12) * apart, R * Math.cos(a), 1])
+        gl.uniformMatrix4fv(U.M, false, mul(VP, model))
+        gl.bindTexture(gl.TEXTURE_2D, l.tex)
+        for (const [n, b, c] of [['p', l.g.p, 3], ['n', l.g.n, 3], ['t', l.g.t, 2]] as const) { const at2 = loc[n]; if (at2 < 0) continue; gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(at2); gl.vertexAttribPointer(at2, c, gl.FLOAT, false, 0, 0) }
+        gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, l.g.ib)
+        gl.drawElements(gl.TRIANGLES, l.g.count, gl.UNSIGNED_INT, 0)
+      })
     }
     raf = requestAnimationFrame(frame)
   }
   raf = requestAnimationFrame(frame)
 
   return {
+    layers: layers.length,
+    explode: on => { apartTo = on ? 1 : 0 },
     stop: () => {
       cancelAnimationFrame(raf)
       canvas.removeEventListener('pointerdown', down); canvas.removeEventListener('pointermove', move)

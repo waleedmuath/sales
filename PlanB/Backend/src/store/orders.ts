@@ -2,13 +2,13 @@ import { COUNTER } from '../../../Shared/ids.ts'
 import { addUsage, allergyConflicts, lineUsage, normalizeChoice, unitPrice, money } from '../../../Shared/menu/logic.ts'
 import { costOf } from '../../../Shared/inventory/types.ts'
 import { isStatus, withCancel, withStatus } from '../../../Shared/orders/lifecycle.ts'
-import { isOpen, type AllergyAlert, type NewOrderInput, type OrderLine, type OrderSource, type OrderStatus, type SystemOrder } from '../../../Shared/orders/types.ts'
+import { isOpen, type AllergyAlert, type NewOrderInput, type OrderLine, type OrderSource, type OrderStatus, type PayMethod, type SystemOrder } from '../../../Shared/orders/types.ts'
 import { loyaltyOf } from '../../../Shared/customers/logic.ts'
 import type { Customer } from '../../../Shared/customers/types.ts'
 import type { Env } from '../env.ts'
 import { all, batch, first, parse, stmt } from '../lib/db.ts'
 import { fail, num, text } from '../lib/http.ts'
-import { clockOf, getSettings, tax } from '../lib/settings.ts'
+import { clockOf, getSettings, payAllowed, tax } from '../lib/settings.ts'
 import { acceptsOrders, bump, checkTable, emit, getBranch, nextTicket } from './branch.ts'
 import { getCustomer, guestOf } from './customers.ts'
 import { ingredientMap, menuIndex, soldOutOf, stockMoves } from './menu.ts'
@@ -26,7 +26,7 @@ export function toOrder(r: OrderRow): SystemOrder {
     id: r.id, branchId: r.branch_id, no: r.no, ts: r.ts, table: r.table_id, takeaway: !!r.takeaway, status: r.status as OrderStatus,
     stations: parse<Record<string, OrderStatus>>(r.stations, {}), source: r.source as OrderSource, lines: parse<OrderLine[]>(r.lines, []),
     subtotal: r.subtotal, tax: r.tax, total: r.total, cost: r.cost, costed: !!r.costed,
-    ...(r.cancelled ? { cancelled: true } : {}), ...(r.held ? { held: true } : {}), ...(r.pay ? { pay: r.pay as 'cash' | 'card' } : {}), ...(r.paid ? { paid: true } : {}),
+    ...(r.cancelled ? { cancelled: true } : {}), ...(r.held ? { held: true } : {}), ...(r.pay ? { pay: r.pay as PayMethod } : {}), ...(r.paid ? { paid: true } : {}),
     ...(r.note ? { note: r.note } : {}), ...(r.member_id ? { member: r.member_id } : {}), ...(r.guest ? { guest: parse(r.guest, undefined) } : {}),
     ...(r.allergy ? { allergy: parse<AllergyAlert | undefined>(r.allergy, undefined) } : {}),
     ...(r.discount ? { discount: r.discount, ...(r.discount_reason ? { discountReason: r.discount_reason } : {}) } : {}),
@@ -200,7 +200,7 @@ export async function cancelOrder(env: Env, branchId: string, id: string): Promi
  * when the guest's loyalty stamp is earned, so orders made and never paid for give nothing.
  */
 export async function settleOrder(env: Env, branchId: string, id: string, pay: unknown): Promise<{ order: SystemOrder; member?: string }> {
-  if (pay !== 'cash' && pay !== 'card') return fail(400, 'bad pay')
+  if (!(await payAllowed(env, pay))) return fail(400, 'bad pay')
   const row = await orderRow(env, id)
   if (!row || row.branch_id !== branchId) return fail(404, 'unknown order')
   if (row.cancelled) return fail(409, 'cancelled')
@@ -238,4 +238,37 @@ export async function etaMinutes(env: Env, o: SystemOrder): Promise<number | nul
   const elapsed = (Date.now() - o.ts) / 60_000
   // orders in front share the kitchen; a third of a median each is what a busy bar shows
   return Math.max(1, Math.round(median + ahead * median / 3 - elapsed))
+}
+
+/*
+  Hotel mode. An order charged to the room is "paid" as far as the restaurant goes (the kitchen and the
+  waiter are done with it) but the money is still owed: it sits on the room's folio until reception
+  takes it at checkout.
+*/
+export interface Folio { room: string; total: number; orders: { id: string; no: number; ts: number; total: number; lines: OrderLine[] }[] }
+
+export async function openFolios(env: Env, branchId: string): Promise<Folio[]> {
+  const rows = await all<OrderRow>(env, `SELECT * FROM orders WHERE branch_id = ? AND pay = 'room' AND paid = 1 AND cancelled = 0 AND folio_closed = 0 ORDER BY ts`, branchId)
+  const by = new Map<string, Folio>()
+  for (const r of rows) {
+    const room = r.table_id ?? '-'
+    const f = by.get(room) ?? { room, total: 0, orders: [] }
+    f.orders.push({ id: r.id, no: r.no, ts: r.ts, total: r.total, lines: parse<OrderLine[]>(r.lines, []) })
+    f.total = money(f.total + r.total)
+    by.set(room, f)
+  }
+  return [...by.values()].sort((a, b) => a.room.localeCompare(b.room))
+}
+
+/** Reception takes the money for everything a room charged (at checkout). */
+export async function closeFolio(env: Env, branchId: string, room: string, pay: unknown): Promise<{ closed: number; total: number }> {
+  if (pay !== 'cash' && pay !== 'card') return fail(400, 'bad pay')
+  const folio = (await openFolios(env, branchId)).find(f => f.room === room)
+  if (!folio) return fail(409, 'nothing on this room')
+  await batch(env, [
+    stmt(env, `UPDATE orders SET folio_closed = 1, folio_pay = ? WHERE branch_id = ? AND table_id = ? AND pay = 'room' AND paid = 1 AND folio_closed = 0`, pay, branchId, room),
+    emit(env, branchId, 'folio.closed', { room, pay, total: folio.total, orders: folio.orders.length }),
+    bump(env, branchId)
+  ])
+  return { closed: folio.orders.length, total: folio.total }
 }
