@@ -93,7 +93,7 @@ function signature(env: Env, manifest: Uint8Array): Uint8Array {
 /** The member's .pkpass file. */
 export async function buildPkpass(env: Env, c: Customer, ctx: PassContext): Promise<Uint8Array> {
   const files: Record<string, Uint8Array> = { 'pass.json': enc.encode(JSON.stringify(passJson(env, c, ctx))) }
-  for (const [name, data] of Object.entries(appleImages(loyaltyOf(c).stamps))) files[name] = new Uint8Array(data)
+  for (const [name, data] of Object.entries(await appleImages(env, loyaltyOf(c).stamps))) files[name] = new Uint8Array(data)
   const manifest: Record<string, string> = {}
   for (const [name, data] of Object.entries(files)) manifest[name] = await sha1(data)
   const manifestBytes = enc.encode(JSON.stringify(manifest))

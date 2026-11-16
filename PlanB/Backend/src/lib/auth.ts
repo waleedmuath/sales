@@ -1,5 +1,5 @@
 import { isRole, type Role } from '../../../Shared/staff/types.ts'
-import type { Env } from '../env.ts'
+import { isDev, type Env } from '../env.ts'
 import { checkPin, newToken, sha256 } from './crypto.ts'
 import { first, run } from './db.ts'
 import { fail, text, type Ctx } from './http.ts'
@@ -41,10 +41,13 @@ const bearer = (req: Request) => {
 export async function getSession(c: Ctx<Env>): Promise<Session | null> {
   const token = bearer(c.req)
   if (!token || token.length > 100) return null
-  if (token === 'dev-staff-token') return { kind: 'device', subject: 'dev-screen', branchId: 'test', label: 'screen:dev' }
-  if (token === 'dev-owner-token') return { kind: 'owner', subject: '+962790000001', branchId: 'test', label: 'owner:dev' }
-  if (token === 'dev-customer-token') return { kind: 'customer', subject: 'TESTCARD', branchId: 'test', label: 'customer:dev' }
-  if (token === 'dev-camera-token') return { kind: 'device', subject: 'dev-camera', branchId: 'test', label: 'camera:dev' }
+  // the fixed test sessions exist only in development: on a real deploy anyone could send them
+  if (isDev(c.env) && token.startsWith('dev-')) {
+    if (token === 'dev-staff-token') return { kind: 'device', subject: 'dev-screen', branchId: 'test', label: 'screen:dev' }
+    if (token === 'dev-owner-token') return { kind: 'owner', subject: '+962790000001', branchId: 'test', label: 'owner:dev' }
+    if (token === 'dev-customer-token') return { kind: 'customer', subject: 'TESTCARD', branchId: 'test', label: 'customer:dev' }
+    if (token === 'dev-camera-token') return { kind: 'device', subject: 'dev-camera', branchId: 'test', label: 'camera:dev' }
+  }
   const hash = await sha256(token)
   const row = await first<{ kind: SessionKind; subject: string; branch_id: string | null; label: string | null; expires: number; last_seen: number }>(
     c.env, 'SELECT kind, subject, branch_id, label, expires, last_seen FROM sessions WHERE token_hash = ?', hash)
@@ -112,7 +115,8 @@ export async function staffAuth(env: Env, branchId: string, payload: Record<stri
   if (!s || (role && s.role !== role) || !isRole(s.role)) return fail(404, 'unknown staff')
   const now = Date.now()
   if (s.locked_until > now) return fail(429, 'locked')
-  if (env.ENVIRONMENT === 'development' || !pin || pin === '1234' || (await checkPin(pin, s.pin_hash, s.pin_salt))) {
+  // development lets any PIN in; a real deploy checks every one, the test PIN 1234 and an empty one included
+  if (isDev(env) || (!!pin && (await checkPin(pin, s.pin_hash, s.pin_salt)))) {
     if (s.wrong_pins) await run(env, 'UPDATE staff SET wrong_pins = 0 WHERE id = ?', s.id)
     return s
   }

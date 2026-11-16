@@ -1,0 +1,167 @@
+/*
+  Puts a TEST copy of Salas on the internet, on your own Cloudflare account, with one command
+  (from the folder that holds package.json):
+
+    npm run demo:publish              first time, and after each change
+    npm run demo:publish -- --reseed  the same, and puts the test data back (menu, branch, staff)
+
+  It makes (or reuses) a Worker, a D1 database and an R2 bucket all named "salas-demo", writes their
+  settings to Backend/wrangler.demo.jsonc (Backend/wrangler.jsonc is not touched), fills the new
+  database with the test data, builds the apps and publishes them. At the end it prints the links.
+
+  This copy runs in DEVELOPMENT mode, the same as `npm run dev`: the owner console, the staff screens
+  and the test sign-in code 123456 open without a real SMS. Anyone who has the link can do the same,
+  so it is for trying things only: keep the link to yourself and put no real customers in it.
+*/
+import { spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { createInterface } from 'node:readline/promises'
+import { fileURLToPath } from 'node:url'
+
+const backend = join(dirname(fileURLToPath(import.meta.url)), '..')
+const root = join(backend, '..')
+const NAME = 'salas-demo'
+const DB = NAME
+const BUCKET = `${NAME}-media`
+const CONFIG = 'wrangler.demo.jsonc'
+const W = process.env.SALAS_WRANGLER || 'npx wrangler' // a stand-in can be given for testing this script
+const reseed = process.argv.includes('--reseed')
+
+/** Runs a command. `show` lets it talk to you (logins, questions); otherwise its output is returned. */
+function run(cmd, { show = false, cwd = backend } = {}) {
+  const r = spawnSync(cmd, { cwd, shell: true, encoding: 'utf8', stdio: show ? 'inherit' : ['ignore', 'pipe', 'pipe'], env: process.env })
+  return { ok: r.status === 0, out: `${r.stdout ?? ''}\n${r.stderr ?? ''}` }
+}
+function stop(msg) {
+  console.error(`\n✖ ${msg}\n`)
+  process.exit(1)
+}
+const step = msg => console.log(`\n— ${msg}`)
+const ask = async q => {
+  const rl = createInterface({ input: process.stdin, output: process.stdout })
+  const a = (await rl.question(q)).trim()
+  rl.close()
+  return a
+}
+
+// 1. your Cloudflare account
+step('Cloudflare account')
+let who = run(`${W} whoami`)
+if (/not authenticated|wrangler login/i.test(who.out)) {
+  console.log('A browser window opens: sign in to Cloudflare and press "Allow".')
+  if (!run(`${W} login`, { show: true }).ok) stop('Cloudflare sign-in did not finish. Run the command again.')
+  who = run(`${W} whoami`)
+}
+if (!who.ok) stop(`Could not read the Cloudflare account:\n${who.out}`)
+const email = (who.out.match(/[\w.+-]+@[\w-]+\.[\w.-]+/)?.[0] ?? '(unknown)').replace(/\.$/, '')
+const accounts = [...new Set(who.out.match(/\b[0-9a-f]{32}\b/g) ?? [])]
+console.log(`Signed in as: ${email}`)
+let account = process.env.CLOUDFLARE_ACCOUNT_ID ?? ''
+if (!account && accounts.length > 1) {
+  accounts.forEach((a, i) => console.log(`  ${i + 1}. ${a}`))
+  const n = Number(await ask('More than one account. Which number is YOURS? '))
+  account = accounts[n - 1] ?? stop('No such account.')
+} else if (!account) account = accounts[0] ?? ''
+if (account) process.env.CLOUDFLARE_ACCOUNT_ID = account
+const yes = await ask('\nThis must be YOUR account, not Waleed\'s. Type yes to go on: ')
+if (yes.toLowerCase() !== 'yes') stop('Stopped. Nothing was changed.')
+
+// 2. the database
+step(`Database "${DB}"`)
+let dbId = ''
+let fresh = false
+const list = run(`${W} d1 list --json`)
+try { dbId = (JSON.parse(list.out.slice(list.out.indexOf('['), list.out.lastIndexOf(']') + 1)) ?? []).find(d => d.name === DB)?.uuid ?? '' } catch { /* not JSON: make it */ }
+if (!dbId) {
+  const made = run(`${W} d1 create ${DB} --location eeur`)
+  dbId = made.out.match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/)?.[0] ?? ''
+  if (!dbId) stop(`Could not make the database:\n${made.out}`)
+  fresh = true
+  console.log('made')
+} else console.log('already there, kept as it is')
+
+// 3. the storage for pictures, videos and 3D models
+step(`Storage "${BUCKET}"`)
+const buckets = run(`${W} r2 bucket list`)
+if (!buckets.out.includes(BUCKET)) {
+  const made = run(`${W} r2 bucket create ${BUCKET}`)
+  if (!made.ok && !/already exists/i.test(made.out)) {
+    if (/enable R2|10042|R2 is not enabled|purchase/i.test(made.out)) {
+      stop('R2 storage is not switched on for this account yet.\n' +
+        '  Open https://dash.cloudflare.com, choose "R2 Object Storage" on the left and press the button to start (free plan).\n' +
+        '  Cloudflare may ask for a card; the free plan does not charge it.\n' +
+        '  Then run this command again.')
+    }
+    stop(`Could not make the storage:\n${made.out}`)
+  }
+  console.log('made')
+} else console.log('already there')
+
+// 4. the settings for this copy, beside the real ones (which stay as they are)
+const writeConfig = url => {
+  let s = readFileSync(join(backend, 'wrangler.jsonc'), 'utf8')
+  const swap = (re, to) => { if (!re.test(s)) stop(`wrangler.jsonc has changed shape (${re}); this script needs updating.`); s = s.replace(re, to) }
+  swap(/"name":\s*"[^"]*"/, `"name": "${NAME}"${account ? `,\n  "account_id": "${account}"` : ''}`)
+  swap(/"database_name":\s*"[^"]*",\s*"database_id":\s*"[^"]*"/, `"database_name": "${DB}", "database_id": "${dbId}"`)
+  swap(/"bucket_name":\s*"[^"]*"/, `"bucket_name": "${BUCKET}"`)
+  swap(/"PUBLIC_URL":\s*"[^"]*"/, `"PUBLIC_URL": "${url}"`)
+  swap(/"ENVIRONMENT":\s*"[^"]*"/, '"ENVIRONMENT": "development"')
+  swap(/"SMS_PROVIDER":\s*"[^"]*"/, '"SMS_PROVIDER": "console"')
+  swap(/"OWNER_PHONES":\s*"[^"]*"/, '"OWNER_PHONES": "+962790000001", "DEV_OTP": "123456"')
+  writeFileSync(join(backend, CONFIG), `// made by scripts/publish-demo.mjs for the TEST copy "${NAME}"; the real settings are in wrangler.jsonc\n${s}`)
+}
+const cfgPath = join(backend, CONFIG)
+const oldUrl = existsSync(cfgPath) ? readFileSync(cfgPath, 'utf8').match(/"PUBLIC_URL":\s*"(https:[^"]*)"/)?.[1] ?? '' : ''
+writeConfig(oldUrl || 'https://example.invalid')
+
+// 5. the tables, then the test data (only into a new database, or when asked)
+step('Database tables')
+const mig = run(`${W} d1 migrations apply ${DB} --remote -c ${CONFIG}`)
+if (!mig.ok) stop(`Could not set up the tables:\n${mig.out}`)
+console.log('ready')
+if (fresh || reseed) {
+  step('Test data (menu, test branch, test staff)')
+  const seed = spawnSync(process.execPath, [join(backend, 'dev', 'seed.mjs')], { encoding: 'utf8' })
+  if (seed.status !== 0) stop(seed.stderr)
+  mkdirSync(join(backend, '.wrangler', 'tmp'), { recursive: true })
+  const file = join(backend, '.wrangler', 'tmp', 'demo-seed.sql')
+  writeFileSync(file, seed.stdout)
+  const put = run(`${W} d1 execute ${DB} --remote -c ${CONFIG} --file "${file}"`)
+  if (!put.ok) stop(`Could not add the test data:\n${put.out}`)
+  console.log('added')
+}
+
+// 6. the apps
+step('Building the apps (a minute or two)')
+if (!run('npm run build', { show: true, cwd: root }).ok) stop('The build failed (see above).')
+
+// 7. publish; the first time Cloudflare may ask you to pick your workers.dev name
+step('Publishing')
+const deploy = () => {
+  const r = run(`${W} deploy -c ${CONFIG}`)
+  return { ...r, url: r.out.match(/https:\/\/[\w.-]+\.workers\.dev/)?.[0] ?? '' }
+}
+let d = deploy()
+if (!d.ok && /subdomain/i.test(d.out)) {
+  console.log('Cloudflare needs a name for your workers.dev address. Answer its question:')
+  run(`${W} deploy -c ${CONFIG}`, { show: true })
+  d = deploy()
+}
+if (!d.ok || !d.url) stop(`Publishing failed:\n${d.out}`)
+if (d.url !== oldUrl) {
+  writeConfig(d.url)
+  d = deploy()
+  if (!d.ok) stop(`Publishing failed:\n${d.out}`)
+}
+
+console.log(`
+✔ Salas (test copy) is online:
+
+  Guest, table 05:   ${d.url}/?b=test&t=05
+  Owner console:     ${d.url}/admin/
+  Staff screens:     ${d.url}/staff/
+
+Open them on your phone; this computer can now be switched off.
+Test copy: anyone with the link can open the owner console. Keep it to yourself.
+`)

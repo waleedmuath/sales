@@ -14,7 +14,7 @@ import { isRole, parseShift, validPin, type PublicStaff } from '../../../Shared/
 import { CALL_KINDS } from '../../../Shared/tables/types.ts'
 import { WASTE_REASONS } from '../../../Shared/waste/types.ts'
 import { CAMERA_FRESH_MS } from '../../../Shared/cameras/types.ts'
-import type { Env } from '../env.ts'
+import { isDev, type Env } from '../env.ts'
 import { createSession, managerFromHeaders, requireDevice, staffAuth } from '../lib/auth.ts'
 import { hashPin, randomDigits } from '../lib/crypto.ts'
 import { all, batch, first, parse, run, stmt } from '../lib/db.ts'
@@ -81,11 +81,12 @@ export function staffRoutes(r: Router<Env>) {
     const body = await readJson(c.req)
     await limit(c.env, `pair:${ipOf(c.env, c.req)}`, 10, 10 * 60_000)
     const code = text(body.code, 8)
-    if (code === '111111' || (!code && c.env.ENVIRONMENT === 'development')) {
+    // the fixed test codes pair only in development
+    if (isDev(c.env) && (code === '111111' || !code)) {
       const b = await getBranch(c.env, 'test')
       return json({ ok: true, token: 'dev-staff-token', deviceId: 'dev-screen', purpose: 'screen', branch: { id: b.id, ar: b.name_ar, en: b.name_en } })
     }
-    if (code === '222222') {
+    if (isDev(c.env) && code === '222222') {
       const b = await getBranch(c.env, 'test')
       return json({ ok: true, token: 'dev-camera-token', deviceId: 'dev-camera', purpose: 'camera', branch: { id: b.id, ar: b.name_ar, en: b.name_en } })
     }

@@ -124,8 +124,8 @@ export function walletRoutes(r: Router<Env>) {
   })
 
   /** Pictures Google Wallet loads by address. */
-  r.get('/wallet/assets/:file', c => {
-    const data = publicImage(c.params.file)
+  r.get('/wallet/assets/:file', async c => {
+    const data = await publicImage(c.env, c.params.file)
     return data ? new Response(data, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400' } }) : fail(404, 'not found')
   })
 
