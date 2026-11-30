@@ -4,12 +4,14 @@ import type { CameraReport } from '@shared/cameras/types.ts'
   The camera's connection to the Backend: it is paired with its branch once (a camera code from Admin
   or the manager's devices page), then sends what it counts. Never a picture.
 */
+import { DEMO } from './demo'
+
 const KEY = 'planb.vision.device.v1'
 
 export interface Pairing { token: string; deviceId: string; branch: { id: string; ar: string; en: string } }
 export interface BranchInfo { id: string; ar: string; en: string; tables: { id: string; seats: number }[] }
 
-const DEFAULT_VISION_PAIRING: Pairing = {
+const DEFAULT_VISION_PAIRING: Pairing | null = !DEMO ? null : {
   token: 'dev-camera-token',
   deviceId: 'dev-camera',
   branch: { id: 'test', ar: 'فرع التجربة', en: 'Test branch' }

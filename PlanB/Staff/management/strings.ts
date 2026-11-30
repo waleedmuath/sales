@@ -82,7 +82,7 @@ export const S = {
   conversion: ['نسبة الشراء', 'Bought'],
   members: ['أعضاء الولاء', 'Loyalty members'],
   cash: ['نقداً', 'Cash'],
-  card: ['بطاقة', 'Card'],
+  card: ['بطاقة / CliQ', 'Card / CliQ'],
   hours: ['الطلبات بحسب الساعة', 'Orders by hour'],
   top: ['الأكثر مبيعاً', 'Best sellers'],
   cancelled: ['{n} طلب ملغى', '{n} cancelled'],

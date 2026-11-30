@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { DEMO } from '../../shared/demo'
 import { hhmm } from '../../attendance/format'
 import type { PublicStaff } from '@shared/staff/types.ts'
 import { callEvent } from '../../shared/api'
@@ -56,6 +57,8 @@ export function ModeControl() {
 
   const pickMode = async (m: Mode) => {
     if (m === mode) return
+    // a real screen asks for the manager's PIN; only a test build tries the test PIN first
+    if (!DEMO) { setTarget(m); return }
     const id = managerId || 'st-test-manager'
     const { status } = await callEvent('mode.changed', { mode: m, staffId: id, pin: '1234' })
     if (status === 200) {

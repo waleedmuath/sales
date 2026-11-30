@@ -24,7 +24,7 @@ const S = {
   orders: ['{n} طلب', '{n} orders'],
   order: ['طلب #{n}', 'Order #{n}'],
   cash: ['تسوية نقداً', 'Settle in cash'],
-  card: ['تسوية بالبطاقة', 'Settle by card'],
+  card: ['تسوية بالبطاقة أو CliQ', 'Settle by card or CliQ'],
   failed: ['ما زبطت التسوية، جرّب مرة ثانية', 'Could not settle, try again'],
   offline: ['لا يوجد اتصال بالخادم', 'No connection to the server'],
   notHotel: ['هذا المكان مش مضبوط كفندق. المالك بيغيّرها من الإعدادات ← هوية المكان.', 'This venue is not set as a hotel. The owner changes it in Settings → Brand.']

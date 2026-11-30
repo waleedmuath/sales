@@ -76,3 +76,5 @@
 .bs-amt { font-family: var(--f-mono); font-weight: 700; direction: ltr; }
 .bill-all { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px dashed var(--sep); font-weight: 700; }
 .qi.bill .qi-top b { font-family: inherit; letter-spacing: 0; font-size: 18px; }
+.tile.closed { opacity: .55; border-style: dashed; }
+.qi.table-link code { display: block; font-size: .85em; padding: .35em .5em; border-radius: 8px; background: rgba(0,0,0,.05); margin: .25em 0 .5em; word-break: break-all; }

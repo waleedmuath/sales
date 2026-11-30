@@ -44,7 +44,7 @@ const INGREDIENTS = [
 
 const out = []
 out.push(`INSERT OR REPLACE INTO branches (id, name_ar, name_en, wifi_ssid, wifi_password, mode, mode_ts, call_key, created) VALUES (${q(BRANCH.id)}, ${q(BRANCH.ar)}, ${q(BRANCH.en)}, 'Marouf Coffee - Guest', 'marouf@free', 'open', ${now}, 'dev-call-key', ${now});`)
-for (let i = 1; i <= 10; i++) out.push(`INSERT OR IGNORE INTO branch_tables (branch_id, id, seats) VALUES ('test', '${String(i).padStart(2, '0')}', ${i <= 4 ? 2 : i <= 8 ? 4 : 6});`)
+for (let i = 1; i <= 10; i++) out.push(`INSERT OR IGNORE INTO branch_tables (branch_id, id, seats, link_key) VALUES ('test', '${String(i).padStart(2, '0')}', ${i <= 4 ? 2 : i <= 8 ? 4 : 6}, lower(hex(randomblob(4))));`)
 for (const s of STAFF) {
   const h = pin(s.pin)
   out.push(`INSERT OR REPLACE INTO staff (id, branch_id, name, role, pin_hash, pin_salt, created) VALUES (${q(s.id)}, 'test', ${q(s.name)}, ${q(s.role)}, ${q(h.hash)}, ${q(h.salt)}, ${now});`)

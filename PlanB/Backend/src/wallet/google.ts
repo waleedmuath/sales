@@ -3,6 +3,9 @@ import type { Customer } from '../../../Shared/customers/types.ts'
 import type { Env } from '../env.ts'
 import { base64url, pemToDer } from '../lib/crypto.ts'
 import { passWords, type PassContext } from './words.ts'
+import { customBrand } from '../../../Shared/brand/types.ts'
+import { currentBrand } from '../lib/settings.ts'
+import { passColors } from './images.ts'
 import { PASS } from '../../../Digital Loyalty Card/pass.config.ts'
 
 /*
@@ -57,7 +60,7 @@ function loyaltyClass(env: Env, ctx: Pick<PassContext, 'locations'>) {
     issuerName: passWords('en').brand,
     programName: w.cardName,
     programLogo: { sourceUri: { uri: `${env.PUBLIC_URL}/wallet/assets/logo.png` }, contentDescription: { defaultValue: { language: 'en', value: passWords('en').brand } } },
-    hexBackgroundColor: PASS.colors.background,
+    hexBackgroundColor: passColors(currentBrand()).background,
     reviewStatus: 'UNDER_REVIEW',
     localizedProgramName: { defaultValue: { language: 'ar', value: w.cardName }, translatedValues: [{ language: 'en', value: passWords('en').cardName }] },
     // where the pass shows a notification when its holder is near
@@ -77,7 +80,8 @@ function loyaltyObject(env: Env, c: Customer, ctx: PassContext) {
     loyaltyPoints: { label: w.stamps, balance: { string: `${card.stamps}/${card.goal}` } },
     secondaryLoyaltyPoints: { label: w.reward, balance: { string: card.rewards ? w.rewardReady : w.toGo(card.goal - card.stamps) } },
     barcode: { type: 'CODE_128', value: c.id, alternateText: `MC ${c.id} ${String(card.stamps).padStart(2, '0')}${String(card.goal).padStart(2, '0')}` },
-    imageModulesData: [{ id: 'stamps', mainImage: { sourceUri: { uri: `${env.PUBLIC_URL}/wallet/assets/strip-${Math.min(9, card.stamps)}.png` }, contentDescription: { defaultValue: { language: c.lang, value: `${card.stamps}/${card.goal}` } } } }],
+    // the gold stamps panel is the demo venue's; a venue of its own shows the stamps as the number above
+    imageModulesData: customBrand(currentBrand()) ? [] : [{ id: 'stamps', mainImage: { sourceUri: { uri: `${env.PUBLIC_URL}/wallet/assets/strip-${Math.min(9, card.stamps)}.png` }, contentDescription: { defaultValue: { language: c.lang, value: `${card.stamps}/${card.goal}` } } } }],
     textModulesData: [
       ...(ctx.message ? [{ id: 'news', header: w.news, body: ctx.message }] : []),
       { id: 'how', header: w.howLabel, body: w.how(card.goal) }

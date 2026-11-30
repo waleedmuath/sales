@@ -8,9 +8,10 @@ import { usePrefs, useT } from '../../shared/prefs-context'
 import { usePolled } from '../../shared/usePolled'
 import { S } from './strings'
 import { brandOf } from '../../shared/branch'
+import './bill.css'
 
 /**
- * The shared bill of one table, for the waiter (and the cashier). The guests split it from their
+ * The shared bill of one table, on the cashier's screen (only the cashier takes money). The guests split it from their
  * phones; here the money is taken share by share, or all at once, in cash or by card. When everything
  * is covered the table's orders are paid and every guest gets their loyalty stamp.
  */

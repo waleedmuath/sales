@@ -102,6 +102,19 @@ export function authRoutes(r: Router<Env>) {
     return json({ ok: true, token: await createSession(c.env, 'customer', customer.id), customer, card: loyaltyOf(customer) })
   })
 
+  /**
+   * Ordering without a phone number: only a name. The account has no loyalty card and every order it
+   * places waits for the cashier to accept it (store/orders.ts), so nobody can flood the kitchen. The
+   * table session checks (store/presence.ts) apply the same as for any guest.
+   */
+  r.post('/api/auth/quick', async c => {
+    const body = await readJson(c.req)
+    await limit(c.env, `quick:${ipOf(c.env, c.req)}`, 10, 60 * 60_000)
+    const name = text(body.name, 40).trim() || (body.lang === 'en' ? 'Guest' : 'ضيف')
+    const customer = await createCustomer(c.env, `quick:${newToken().slice(0, 24)}`, { name, lang: body.lang === 'en' ? 'en' : 'ar' })
+    return json({ ok: true, token: await createSession(c.env, 'customer', customer.id), customer, card: loyaltyOf(customer) })
+  })
+
   r.post('/api/auth/logout', async c => {
     await endSession(c)
     return json({ ok: true })

@@ -2,11 +2,12 @@ import { computeBill, EMPTY_STATE, isSplitMode, MAX_PEOPLE, type BillPayment, ty
 import { timeId } from '../../../Shared/ids.ts'
 import type { PayMethod } from '../../../Shared/orders/types.ts'
 import type { Env } from '../env.ts'
-import { all, batch, first, parse, run, stmt } from '../lib/db.ts'
+import { all, batch, first, parse, stmt } from '../lib/db.ts'
 import { fail } from '../lib/http.ts'
 import { bump, emit } from './branch.ts'
 import { toOrder, settleOrder, type OrderRow } from './orders.ts'
 import { payAllowed } from '../lib/settings.ts'
+import { ledger } from './shifts.ts'
 
 /*
   The shared table bill (see Shared/bills/logic.ts): its stored state per table (how it is split, who
@@ -111,14 +112,17 @@ export async function payShare(env: Env, branchId: string, table: string, share:
   const amount = target ? target.left : bill.left
   if (amount <= EPS) fail(409, 'already paid')
   const now = Date.now()
-  await run(env, 'INSERT INTO bill_payments (id, branch_id, table_id, share, label, amount, method, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    timeId('bp', now), branchId, table, share, target?.label ?? null, amount, method, now)
+  await batch(env, [
+    stmt(env, 'INSERT INTO bill_payments (id, branch_id, table_id, share, label, amount, method, ts) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      timeId('bp', now), branchId, table, share, target?.label ?? null, amount, method, now),
+    ...ledger(env, branchId, 'share', table, method, amount)
+  ])
 
   const after = await getBill(env, branchId, table)
   const stamped: string[] = []
   const settle = async (orderIds: string[]) => {
     for (const id of orderIds) {
-      const r = await settleOrder(env, branchId, id, method)
+      const r = await settleOrder(env, branchId, id, method, false)
       if (r.member) stamped.push(r.member)
     }
   }

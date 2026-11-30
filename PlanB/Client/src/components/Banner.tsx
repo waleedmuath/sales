@@ -9,19 +9,27 @@ interface BannerProps {
   paused?: boolean;
 }
 
+/** A phone in data-saver mode, or on a slow line, sees the poster and plays the film only when asked. */
+const LITE = (() => {
+  try {
+    const c = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection;
+    return !!c && (c.saveData === true || /(^|-)2g$/.test(c.effectiveType ?? ''));
+  } catch { return false; }
+})();
+
 export const Banner: React.FC<BannerProps> = ({ paused: forcePause }) => {
   const { setLang, t, isAr } = useApp();
   const videoRef = useRef<HTMLVideoElement | null>(null);
   // the venue's own film or picture, or a plain panel with its logo, replaces the demo film
   const { hero, heroVideo } = getBrand();
   const own = customBrand(getBrand());
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(!LITE);
 
   useEffect(() => {
     const v = videoRef.current;
     if (!v) return;
 
-    if (forcePause) {
+    if (forcePause || LITE) {
       v.pause();
     } else {
       const p = v.play();
@@ -52,7 +60,7 @@ export const Banner: React.FC<BannerProps> = ({ paused: forcePause }) => {
   return (
     <header className="banner">
       {heroVideo ? (
-        <video key={heroVideo} ref={videoRef} id="bannerVideo" muted loop playsInline autoPlay preload="auto" poster={hero || undefined} aria-label={t('film')} src={heroVideo} />
+        <video key={heroVideo} ref={videoRef} id="bannerVideo" muted loop playsInline autoPlay={!LITE} preload={LITE ? 'none' : 'auto'} poster={hero || undefined} aria-label={t('film')} src={heroVideo} />
       ) : hero ? <img className="banner-img" src={hero} alt="" /> : own ? <div className="banner-plain" aria-hidden="true"><img src="/media/emblem.png" alt="" /></div> : (
       <video
         ref={videoRef}
@@ -60,7 +68,7 @@ export const Banner: React.FC<BannerProps> = ({ paused: forcePause }) => {
         muted
         loop
         playsInline
-        preload="auto"
+        preload={LITE ? 'none' : 'auto'}
         poster={asset('poster.jpg')}
         aria-label={t('film')}
       >

@@ -7,12 +7,16 @@ import { sendSms } from '../messaging/sms.ts'
 import { texts } from '../messaging/texts.ts'
 import { passChanged } from '../wallet/index.ts'
 import { audienceOf, type Recipient, type Target } from './audience.ts'
+import { flushFotara } from '../store/fotara.ts'
+import { checkAllBranches } from '../store/restock.ts'
 
 /*
   What runs on its own, every minute (the cron in wrangler.jsonc):
 
     - the owner's notifications whose time has come go out (wallet passes and/or SMS)
     - once a day at 10:00 in the branches' time zone, the automatic campaigns pick their guests
+    - tax invoices that could not reach the national system yet are sent again (store/fotara.ts)
+    - every ten minutes, each branch's stock is checked: what runs low is told to the owner and its order to the supplier is ready (store/restock.ts)
     - old rows that nobody needs are cleared (spent codes, rate counters, the activity feed)
 
   One run handles up to MAX_PER_RUN guests of a notification; a larger one continues the next minute.
@@ -118,7 +122,9 @@ async function cleanup(env: Env) {
 }
 
 export async function scheduled(env: Env): Promise<void> {
-  for (const job of [runNotifications, runCampaigns, cleanup]) {
+  const taxInvoices = async (e: Env) => { await flushFotara(e, 20) }
+  const restock = async (e: Env) => { await checkAllBranches(e) }
+  for (const job of [runNotifications, runCampaigns, taxInvoices, restock, cleanup]) {
     try { await job(env) } catch (e) { console.error('scheduled job failed', job.name, e instanceof Error ? e.stack : e) }
   }
 }

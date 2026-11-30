@@ -123,3 +123,24 @@
 .chip.warn { background: var(--warn); color: #111; }
 /* a guest's order that waits for the cashier before the kitchen sees it */
 .open.held { border-color: var(--warn); box-shadow: inset 3px 0 0 var(--warn); }
+
+/* the drawer: open a shift, see what should be in it, count it at the close */
+.modal.shift { display: grid; gap: 12px; width: min(100%, 420px); }
+.modal.shift h2 { margin: 0; font-size: 20px; }
+.modal.shift .mute { margin: 0; color: var(--ink-2); }
+.modal.shift .field { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+.shift-sum { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; margin: 0; padding: 12px; border: 1px solid var(--sep); border-radius: 12px; }
+.shift-sum dt, .shift-sum dd { margin: 0; }
+.shift-sum dd { font-family: var(--f-mono); text-align: end; }
+.shift-sum .strong { font-weight: 800; font-size: 17px; }
+.shift-sum .good, .shift-recent .good { color: var(--ok); font-weight: 700; }
+.shift-sum .bad, .shift-recent .bad { color: var(--danger); font-weight: 700; }
+.shift-big { margin: 0; font-size: 18px; font-weight: 800; color: var(--ok); }
+.shift-who, .shift-a { display: flex; flex-wrap: wrap; gap: 8px; }
+.shift-recent summary { cursor: pointer; font-weight: 600; }
+.shift-recent ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.shift-recent li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 14px; }
+.shift-recent li span:first-child { flex: 1; }
+.btn.shift-btn.off { border-color: var(--danger); color: var(--danger); }
+.modal.who { display: grid; gap: 10px; }
+.modal.who p { margin: 0; font-weight: 600; }

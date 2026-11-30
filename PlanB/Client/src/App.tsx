@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect, useLayoutEffect, useRef } from
 import { AppProvider } from './context/AppContext';
 import { useApp } from './hooks/useApp';
 import { SvgSprite } from './components/SvgSprite';
-import { IntroCanvas } from './components/IntroCanvas';
+import { BrandIntro } from './components/BrandIntro';
 import { Banner } from './components/Banner';
 import { Identity } from './components/Identity';
 import { ProfileCard } from './components/ProfileCard';
@@ -85,7 +85,7 @@ const MainLayout: React.FC = () => {
       <SvgSprite />
 
       {introActive && (
-        <IntroCanvas
+        <BrandIntro
           onComplete={handleIntroComplete}
           onLogoAppeared={handleLogoAppeared}
         />

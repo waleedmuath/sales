@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
+import { shrinkImage } from '../lib/shrink'
 import { Card, PageHead, Seg } from '../components/ui'
 import { useStore } from '../store/context'
 import { api } from '../lib/api'
@@ -77,10 +78,12 @@ export function Appearance() {
     return () => window.removeEventListener('message', on)
   }, [])
 
-  const upload = async (k: 'logo' | 'hero' | 'heroVideo', file: File | undefined) => {
-    if (!file) return
+  const upload = async (k: 'logo' | 'hero' | 'heroVideo', picked: File | undefined) => {
+    if (!picked) return
+    // pictures are made light before they go up (the guest loads them on mobile data); a video goes as it is
+    const file = k === 'heroVideo' ? picked : (k === 'logo' ? await shrinkImage(picked, 512, 0.9, 'image/png') : await shrinkImage(picked, 1600))
     setUpErr('')
-    if (k === 'heroVideo' && file.size > 60 * 1024 * 1024) { setUpErr(t('apVideoBig')); return }
+    if (k === 'heroVideo' && file.size > 25 * 1024 * 1024) { setUpErr(t('apVideoBig')); return }
     setBusy(k)
     try { set(k, (await api<{ src: string }>(`/api/admin/media?name=${encodeURIComponent(file.name)}`, { raw: file, type: file.type })).src) }
     catch { setUpErr(t('saveFailed')) }

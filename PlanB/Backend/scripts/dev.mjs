@@ -43,6 +43,7 @@ sh(`npx wrangler d1 execute planb --local --file "${file}"`)
 
 if (!process.argv.includes('--no-build')) {
   console.log('\n— building the apps')
+  process.env.VITE_DEMO = '1' // the test build: screens start signed in with the test accounts
   sh('npm run build', root)
 }
 

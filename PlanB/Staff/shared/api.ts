@@ -3,12 +3,14 @@
   the screens are served from, carrying this device's pairing token. A screen that polls sends back the
   version it already has (ETag), and an unchanged branch answers 304 with nothing to download.
 */
+import { DEMO } from './demo'
+
 const TIMEOUT_MS = 8000
 const TOKEN_KEY = 'planb.staff.device.v1'
 
 export interface DevicePairing { token: string; deviceId: string; purpose: string; branch: { id: string; ar: string; en: string } }
 
-const DEFAULT_PAIRING: DevicePairing = {
+const DEFAULT_PAIRING: DevicePairing | null = !DEMO ? null : {
   token: 'dev-staff-token',
   deviceId: 'dev-screen',
   purpose: 'screen',

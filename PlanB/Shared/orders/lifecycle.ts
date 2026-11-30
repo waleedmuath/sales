@@ -14,6 +14,25 @@ export function overallStatus(stations: Record<string, OrderStatus>): OrderStatu
 }
 
 /**
+ * Why an order may not move to `status`, or null when it may. The order of the day is fixed:
+ *   new (held at the cashier) → the cashier accepts it → kitchen: received → preparing → ready → the waiter hands it over (done).
+ * The kitchen moves it, and can step back, up to ready. Handing over is the waiter's alone, for the whole
+ * order and only once it is ready; nothing moves a handed over order again. `byWaiter` says the Backend
+ * checked a waiter's PIN for this move.
+ */
+export function moveRefusal(o: Pick<SystemOrder, 'cancelled' | 'held' | 'status'>, status: OrderStatus, station: string | undefined, byWaiter: boolean): string | null {
+  if (o.cancelled) return 'cancelled'
+  if (o.held) return 'cashier first'
+  if (o.status === 'done') return 'already delivered'
+  if (status === 'done') {
+    if (!byWaiter) return 'waiter only'
+    if (station) return 'whole order'
+    if (o.status !== 'ready') return 'not ready'
+  }
+  return null
+}
+
+/**
  * Moves an order, or one of its stations, to a status. Any move is allowed so the kitchen can undo a
  * mistaken tap. A whole-order move (no station) sets every station.
  */

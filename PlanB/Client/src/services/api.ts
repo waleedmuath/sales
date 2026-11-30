@@ -1,4 +1,5 @@
 import { storage } from './storage';
+import { DEMO } from './demo';
 
 /*
   The guest's connection to the Backend (see Backend/network.config.ts): every call goes to /api on
@@ -8,7 +9,7 @@ import { storage } from './storage';
 
 export const TOKEN_KEY = 'marouf.session.v1';
 
-export const getToken = (): string | null => storage.get<string | null>(TOKEN_KEY, 'dev-customer-token');
+export const getToken = (): string | null => storage.get<string | null>(TOKEN_KEY, DEMO ? 'dev-customer-token' : null);
 export const setToken = (t: string | null) => (t ? storage.set(TOKEN_KEY, t) : storage.remove(TOKEN_KEY));
 
 export class ApiError extends Error {

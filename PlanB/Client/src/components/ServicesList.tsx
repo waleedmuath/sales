@@ -48,7 +48,7 @@ export const ServicesList: React.FC = () => {
       {why && server.signedIn && (
         <div className="presence reveal" role="status" style={{ '--i': 1 } as React.CSSProperties}>
           <span>{t(why, { m: server.away ?? 0 })}</span>
-          {server.presence !== 'blocked' && <button type="button" className="btn sm" onClick={() => { void confirmHere(); }}>{tableNumber ? t('pres_btn') : t('pres_btn_cafe')}</button>}
+          {server.presence !== 'blocked' && server.presence !== 'closed' && <button type="button" className="btn sm" onClick={() => { void confirmHere(); }}>{tableNumber ? t('pres_btn') : t('pres_btn_cafe')}</button>}
         </div>
       )}
 

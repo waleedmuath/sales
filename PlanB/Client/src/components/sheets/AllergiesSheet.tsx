@@ -84,6 +84,7 @@ export const AllergiesSheet: React.FC = () => {
       </div>
 
       <h3 className="sec-h">{t('allergies')}</h3>
+      <p className="sec-f" role="note">{t('allergyDisclaimer')}</p>
       <div className="group">
         {ALLERGENS.map(a => {
           const lv = levelOf(a.id);

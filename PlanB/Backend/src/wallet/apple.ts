@@ -5,7 +5,8 @@ import type { Customer } from '../../../Shared/customers/types.ts'
 import type { Env } from '../env.ts'
 import { sha1 } from '../lib/crypto.ts'
 import { all, run } from '../lib/db.ts'
-import { appleImages } from './images.ts'
+import { appleImages, passColors } from './images.ts'
+import { getSettings } from '../lib/settings.ts'
 import { passWords, type PassContext } from './words.ts'
 import { PASS, rgb } from '../../../Digital Loyalty Card/pass.config.ts'
 
@@ -28,7 +29,7 @@ const pem = (s: string) => s.replace(/\\n/g, '\n')
 const enc = new TextEncoder()
 
 /** The pass.json of a member's card. */
-function passJson(env: Env, c: Customer, ctx: PassContext) {
+function passJson(env: Env, c: Customer, ctx: PassContext, colors: { background: string; foreground: string; label: string }) {
   const card = loyaltyOf(c)
   const w = passWords(c.lang)
   const left = card.goal - card.stamps
@@ -42,10 +43,10 @@ function passJson(env: Env, c: Customer, ctx: PassContext) {
     organizationName: w.brand,
     description: w.cardName,
     logoText: w.brand,
-    // the pass looks like the card's back in Client: black, gold type, cream barcode panel
-    backgroundColor: rgb(PASS.colors.background),
-    foregroundColor: rgb(PASS.colors.foreground),
-    labelColor: rgb(PASS.colors.label),
+    // the pass looks like the card in Client: the venue's card colour (black and gold for the demo venue)
+    backgroundColor: rgb(colors.background),
+    foregroundColor: rgb(colors.foreground),
+    labelColor: rgb(colors.label),
     storeCard: {
       headerFields: [{ key: 'stamps', label: w.stamps, value: `${card.stamps}/${card.goal}`, changeMessage: w.stampsChanged }],
       secondaryFields: [
@@ -92,7 +93,7 @@ function signature(env: Env, manifest: Uint8Array): Uint8Array {
 
 /** The member's .pkpass file. */
 export async function buildPkpass(env: Env, c: Customer, ctx: PassContext): Promise<Uint8Array> {
-  const files: Record<string, Uint8Array> = { 'pass.json': enc.encode(JSON.stringify(passJson(env, c, ctx))) }
+  const files: Record<string, Uint8Array> = { 'pass.json': enc.encode(JSON.stringify(passJson(env, c, ctx, passColors((await getSettings(env)).brand)))) }
   for (const [name, data] of Object.entries(await appleImages(env, loyaltyOf(c).stamps))) files[name] = new Uint8Array(data)
   const manifest: Record<string, string> = {}
   for (const [name, data] of Object.entries(files)) manifest[name] = await sha1(data)

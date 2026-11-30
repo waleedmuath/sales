@@ -1,7 +1,7 @@
 import { COUNTER } from '../../../Shared/ids.ts'
 import { CAMERA_FRESH_MS } from '../../../Shared/cameras/types.ts'
 import type { Env } from '../env.ts'
-import { first, run, stmt } from '../lib/db.ts'
+import { batch, first, run, stmt } from '../lib/db.ts'
 import { fail } from '../lib/http.ts'
 import { getSettings } from '../lib/settings.ts'
 import { bump, emit, getBranch } from './branch.ts'
@@ -16,14 +16,21 @@ import { bump, emit, getBranch } from './branch.ts'
     2. in the café       the phone's position is within PRESENCE_RADIUS of the branch (when the branch has
                          a position and the owner has not turned the check off); no position, no table
     3. someone is there  when a camera watches the table and sees nobody, the table is not opened
-    4. it ends           the waiter closes the table, or the camera sees it empty, or the owner's time
-                         limit passes: the table's `epoch` goes up and every session of the old one dies
+    4. it ends           the waiter closes the table, or the check is paid in full, or the camera sees it
+                         empty, or nothing happened at the table for IDLE_MS: the table's `epoch` goes up and
+                         every session of the old one dies
+    5. the right link    the table's link carries a key (`k`). Closing the table clears it, so a link kept
+                         from an earlier visit opens nothing; the staff open the table again for the next
+                         guests, which makes a new key and a new link. Within one visit the guest can leave
+                         the page and come back on the same link and keep ordering onto the same check.
 
   The counter (take-away) has no camera and no epoch: its session is short (30 minutes), and the
   position check is what keeps it honest.
 */
 
 const COUNTER_SESSION_MS = 30 * 60_000
+/** a table where nobody ordered, asked or looked at the bill for this long is closed by itself */
+export const IDLE_MS = 2 * 60 * 60_000
 /** a position this inaccurate is not trusted to put someone inside the radius, but the doubt is capped */
 const MAX_DOUBT_M = 100
 /** unpaid orders one guest may have open at once */
@@ -41,20 +48,55 @@ export function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng
   return 2 * R * Math.asin(Math.sqrt(h))
 }
 
+interface TableRow { epoch: number; link_key: string | null; last_seen: number | null }
+const tableRow = (env: Env, branchId: string, table: string) =>
+  first<TableRow>(env, 'SELECT epoch, link_key, last_seen FROM branch_tables WHERE branch_id = ? AND id = ?', branchId, table)
+
 /** The table's current epoch; the counter has none. */
 async function epochOf(env: Env, branchId: string, table: string): Promise<number> {
   if (table === COUNTER) return 0
-  return (await first<{ epoch: number }>(env, 'SELECT epoch FROM branch_tables WHERE branch_id = ? AND id = ?', branchId, table))?.epoch ?? fail(400, 'unknown table')
+  return (await tableRow(env, branchId, table))?.epoch ?? fail(400, 'unknown table')
+}
+
+/** A table left alone for IDLE_MS is closed now (its link dies), and says so. */
+async function closedIfIdle(env: Env, branchId: string, table: string, row: TableRow): Promise<boolean> {
+  if (!row.link_key || !row.last_seen || Date.now() - row.last_seen < IDLE_MS) return false
+  await batch(env, closeTableStmts(env, branchId, table, 'idle'))
+  return true
+}
+
+/** Something happened at the table: its two hours start again. */
+const touch = (env: Env, branchId: string, table: string) =>
+  run(env, 'UPDATE branch_tables SET last_seen = ? WHERE branch_id = ? AND id = ?', Date.now(), branchId, table)
+
+/** The staff open a closed table for new guests: a new key, so a new link. Returns the key. */
+export async function openTable(env: Env, branchId: string, table: string): Promise<string> {
+  const key = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, '0')).join('')
+  await batch(env, [
+    stmt(env, 'UPDATE branch_tables SET link_key = ?, last_seen = NULL WHERE branch_id = ? AND id = ?', key, branchId, table),
+    emit(env, branchId, 'table.opened', { table }),
+    bump(env, branchId)
+  ])
+  return key
 }
 
 /** Opens (or renews) a guest's session at a table, after the checks above. */
-export async function joinTable(env: Env, memberId: string, branchId: string, table: string, pos: Position | null): Promise<{ expires: number }> {
+export async function joinTable(env: Env, memberId: string, branchId: string, table: string, pos: Position | null, key = ''): Promise<{ expires: number }> {
   const [branch, s, member] = await Promise.all([
     getBranch(env, branchId), getSettings(env),
     first<{ blocked: number }>(env, 'SELECT blocked FROM customers WHERE id = ?', memberId)
   ])
   if (member?.blocked) fail(403, 'blocked')
-  const epoch = await epochOf(env, branchId, table)
+  let epoch = 0
+  if (table !== COUNTER) {
+    const row = (await tableRow(env, branchId, table)) ?? fail(400, 'unknown table')
+    // a closed table (paid, closed by the waiter, or left idle) opens only after the staff open it again
+    if (!row!.link_key || await closedIfIdle(env, branchId, table, row!)) fail(403, 'table closed')
+    // this guest already sits at this visit: coming back on the same page is fine
+    const mine = await first<{ epoch: number }>(env, 'SELECT epoch FROM table_sessions WHERE member_id = ? AND branch_id = ? AND table_id = ?', memberId, branchId, table)
+    if (key !== row!.link_key && mine?.epoch !== row!.epoch) fail(403, 'old link')
+    epoch = row!.epoch
+  }
 
   if (s.presenceRadius > 0 && branch.lat !== null && branch.lng !== null) {
     if (!pos) fail(403, 'location required')
@@ -68,7 +110,8 @@ export async function joinTable(env: Env, memberId: string, branchId: string, ta
   }
 
   const now = Date.now()
-  const expires = now + (table === COUNTER ? COUNTER_SESSION_MS : s.tableSessionMinutes * 60_000)
+  const expires = now + (table === COUNTER ? COUNTER_SESSION_MS : Math.min(IDLE_MS, s.tableSessionMinutes * 60_000))
+  if (table !== COUNTER) await touch(env, branchId, table)
   await run(env, `INSERT INTO table_sessions (member_id, branch_id, table_id, epoch, created, expires) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(member_id, branch_id, table_id) DO UPDATE SET epoch = excluded.epoch, expires = excluded.expires`, memberId, branchId, table, epoch, now, expires)
   return { expires }
@@ -76,9 +119,20 @@ export async function joinTable(env: Env, memberId: string, branchId: string, ta
 
 /** The guest must have a live session at this table, or nothing happens. */
 export async function requireTableSession(env: Env, memberId: string, branchId: string, table: string): Promise<void> {
-  if (env.ENVIRONMENT === 'development' || memberId === 'TESTCARD') return
+  // only a development run skips the check: no account, the test one included, is let through on a real deploy
+  if (env.ENVIRONMENT === 'development' && env.TABLE_CHECK !== 'on') return
   const row = await first<{ epoch: number; expires: number }>(env, 'SELECT epoch, expires FROM table_sessions WHERE member_id = ? AND branch_id = ? AND table_id = ?', memberId, branchId, table)
-  if (!row || row.expires < Date.now() || row.epoch !== (await epochOf(env, branchId, table))) fail(403, 'scan table')
+  if (!row || row.epoch !== (await epochOf(env, branchId, table))) fail(403, 'scan table')
+  const now = Date.now()
+  if (row!.expires < now) {
+    // two hours with nothing from this guest; and when the whole table was quiet that long, it closes
+    if (table !== COUNTER) { const t = await tableRow(env, branchId, table); if (t) await closedIfIdle(env, branchId, table, t) }
+    fail(403, 'scan table')
+  }
+  // still here: the guest's (and the table's) two hours start again
+  const ttl = table === COUNTER ? COUNTER_SESSION_MS : IDLE_MS
+  await run(env, 'UPDATE table_sessions SET expires = ? WHERE member_id = ? AND branch_id = ? AND table_id = ?', now + ttl, memberId, branchId, table)
+  if (table !== COUNTER) await touch(env, branchId, table)
 }
 
 /**
@@ -87,7 +141,8 @@ export async function requireTableSession(env: Env, memberId: string, branchId: 
  */
 export function closeTableStmts(env: Env, branchId: string, table: string, why: string) {
   return [
-    stmt(env, 'UPDATE branch_tables SET epoch = epoch + 1 WHERE branch_id = ? AND id = ?', branchId, table),
+    // the key goes too: every link of this visit is dead, until the staff open the table again
+    stmt(env, 'UPDATE branch_tables SET epoch = epoch + 1, link_key = NULL, last_seen = NULL WHERE branch_id = ? AND id = ?', branchId, table),
     stmt(env, 'DELETE FROM table_sessions WHERE branch_id = ? AND table_id = ?', branchId, table),
     // a table that is closed has nobody to answer: its pending requests go with the guests
     stmt(env, `DELETE FROM table_calls WHERE branch_id = ? AND table_id = ? AND kind != 'unpaid'`, branchId, table),

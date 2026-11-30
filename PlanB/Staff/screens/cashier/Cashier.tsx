@@ -14,9 +14,17 @@ import { addItem, cartCount, type Cart } from './cart'
 import { ScanDialog } from './CustomerPanel'
 import { MenuGrid } from './MenuGrid'
 import { OpenOrders } from './OpenOrders'
+import { TableBill } from '../waiter/TableBill'
 import { OrderPanel } from './OrderPanel'
 import { S } from './strings'
 import { useCardScanner } from './useCardScanner'
+import { PinPad } from '../../shared/PinPad'
+import { ShiftPanel, type Shift } from './ShiftPanel'
+import { dismissRefused, queueOrder, useOutbox } from '../../shared/outbox'
+import { usePolled } from '../../shared/usePolled'
+import type { PublicStaff } from '@shared/staff/types.ts'
+
+const NO_TEAM: PublicStaff[] = []
 import './cashier.css'
 
 type Notice = { kind: 'ok' | 'error'; text: string }
@@ -29,7 +37,7 @@ const presetTable = () => new URLSearchParams(window.location.hash.split('?')[1]
 export function Cashier() {
   const t = useT(S)
   const { orders, online, loaded, place, cancel, settle, release } = useOrders()
-  const { mode } = useOps()
+  const { mode, ops, refresh: refreshOps } = useOps()
   const closed = !MODES[mode].acceptsOrders
   const [cart, setCartState] = useState<Cart>([])
   const [table, setTable] = useState(() => presetTable() ?? COUNTER)
@@ -37,7 +45,7 @@ export function Cashier() {
   const [reward, setReward] = useState(false)
   const [takeaway, setTakeaway] = useState(() => !presetTable())
   const [pay, setPay] = useState<PayMethod>('cash')
-  const [tab, setTab] = useState<'order' | 'open'>('order')
+  const [tab, setTab] = useState<'order' | 'open' | 'bills'>('order')
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [customer, setCustomer] = useState<Customer | null>(null)
@@ -48,6 +56,10 @@ export function Cashier() {
 
   const open = useMemo(() => orders.filter(isOpen), [orders])
   const busy = useMemo(() => new Set(open.map(o => o.table)), [open])
+  // tables whose guests still owe: the money is the cashier's, the tables that asked for the bill first
+  const asked = useMemo(() => new Set((ops?.calls ?? []).filter(c => c.kind === 'bill').map(c => c.table)), [ops])
+  const owing = useMemo(() => [...new Set(orders.filter(o => !o.cancelled && !o.paid && o.table !== COUNTER).map(o => o.table))]
+    .sort((a, b) => Number(asked.has(b)) - Number(asked.has(a)) || a.localeCompare(b)), [orders, asked])
 
   const editCart = (edit: (c: Cart) => Cart) => { draftId.current = null; setCartState(edit) }
   // the takeaway button is the counter: those orders are taken away, and the guest's pager follows them
@@ -88,8 +100,20 @@ export function Cashier() {
     if (!cart.length || sending || closed) return
     setSending(true)
     draftId.current ??= newId()
-    const res = await place({ id: draftId.current, table, takeaway, pay, lines: cart, member: customer?.id, note: note.trim() || undefined, reward: reward && !!customer, source: byWaiter.current ? 'waiter' : 'cashier' })
+    const input = { id: draftId.current, table, takeaway, pay, lines: cart, member: customer?.id, note: note.trim() || undefined, reward: reward && !!customer, source: byWaiter.current ? 'waiter' as const : 'cashier' as const }
+    const res = await place(input)
     setSending(false)
+    if (res.status === 0) {
+      // no internet: the order is kept on this device and goes by itself when the connection is back
+      queueOrder(input)
+      draftId.current = null
+      setCartState([])
+      setNote('')
+      setCustomer(null)
+      setReward(false)
+      setNotice({ kind: 'ok', text: t('savedOffline') })
+      return
+    }
     if (res.status !== 200 || !res.body?.order) {
       setNotice({ kind: 'error', text: res.status === 409 && res.body?.error === 'sold out' ? t('soldOutNow') : res.status === 409 ? t('closedNote') : t('failed') })
       return
@@ -113,10 +137,35 @@ export function Cashier() {
     if (byWaiter.current) window.location.hash = '#/waiter'
   }
 
+  // an order that is paid or being made asks for the manager before it goes
+  const [guarded, setGuarded] = useState<{ id: string; no: number } | null>(null)
+  const [managerPick, setManagerPick] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
+  const team = usePolled<{ staff: PublicStaff[] }>('api/staff', 60_000).data?.staff ?? NO_TEAM
+  const managers = team.filter(s => s.role === 'manager')
+  const managerId = managerPick ?? (managers.length === 1 ? managers[0].id : null)
+
+  // orders kept on this device while the internet was down
+  const outbox = useOutbox(useCallback(() => setNotice({ kind: 'ok', text: t('outboxSent') }), [t]))
+
+  // the drawer: the header says whether a shift is open, so nobody takes money without one
+  const [shiftOpen, setShiftOpen] = useState(false)
+  const shift = usePolled<{ open: Shift | null }>('api/shift', 60_000)
+
   const cancelOrder = async (id: string) => {
     const o = orders.find(x => x.id === id)
-    const ok = await cancel(id)
-    if (o) setNotice(ok ? { kind: 'ok', text: t('cancelled', { no: o.no }) } : { kind: 'error', text: t('failed') })
+    const status = await cancel(id)
+    if (!o) return
+    if (status === 200) setNotice({ kind: 'ok', text: t('cancelled', { no: o.no }) })
+    else if (status === 403) { setGuarded({ id, no: o.no }); setManagerPick(null); setReason('') }
+    else setNotice({ kind: 'error', text: t('failed') })
+  }
+
+  const cancelWithPin = async (pin: string): Promise<string | null> => {
+    if (!guarded || !managerId) return null
+    const status = await cancel(guarded.id, { staffId: managerId, pin, reason })
+    if (status === 200) { setNotice({ kind: 'ok', text: t('cancelled', { no: guarded.no }) }); setGuarded(null); return null }
+    return t(status === 403 ? 'wrongPin' : status === 429 ? 'lockedPin' : status === 404 ? 'notManager' : 'failed')
   }
 
   return (
@@ -126,6 +175,9 @@ export function Cashier() {
         <h1 className="top-title">{t('title')}</h1>
         <ModeBadge mode={mode} />
         <div className="top-a">
+          <button type="button" className={`btn ghost sm shift-btn${shift.data && !shift.data.open ? ' off' : ''}`} onClick={() => setShiftOpen(true)}>
+            {t(shift.data?.open ? 'shiftOn' : 'shiftOff')}
+          </button>
           {loaded && <span className={`pill${online ? ' on' : ''}`}><i />{online ? t('online') : t('offline')}</span>}
           <PrefsButtons />
         </div>
@@ -142,17 +194,54 @@ export function Cashier() {
             <button type="button" role="tab" aria-selected={tab === 'open'} className={tab === 'open' ? 'on' : ''} onClick={() => setTab('open')}>
               {t('tabOpen')}{open.length > 0 && <span className="badge">{open.length}</span>}
             </button>
+            <button type="button" role="tab" aria-selected={tab === 'bills'} className={tab === 'bills' ? 'on' : ''} onClick={() => setTab('bills')}>
+              {t('tabBills')}{asked.size > 0 && <span className="badge">{asked.size}</span>}
+            </button>
           </div>
           {tab === 'order'
             ? <OrderPanel cart={cart} onCart={editCart} customer={customer} onOpenScan={() => setScanning(true)} onRemoveGuest={() => { draftId.current = null; setCustomer(null) }} onGift={() => { void giveGift() }} reward={reward} onReward={customer && loyaltyOf(customer).rewards > 0 ? (v: boolean) => { draftId.current = null; setReward(v) } : undefined} note={note} onNote={changeNote} table={table} onTable={pickTable} pay={pay} onPay={setPay} busy={busy} sending={sending} closed={closed} onSend={() => { void send() }} />
-            : <OpenOrders orders={orders} onCancel={id => { void cancelOrder(id) }} onSettle={(id, p) => { void settle(id, p) }} onRelease={id => { void release(id) }} />}
+            : tab === 'open'
+              ? <OpenOrders orders={orders} onCancel={id => { void cancelOrder(id) }} onSettle={(id, p) => { void settle(id, p) }} onRelease={id => { void release(id) }} />
+              : owing.length
+                ? <ul className="bill-list">{owing.map(tb => (
+                  <li key={tb} className={`qi${asked.has(tb) ? ' asked' : ''}`}>
+                    <b>{t('table', { n: tb })}{asked.has(tb) ? ` · ${t('askedBill')}` : ''}</b>
+                    <ul className="bill-list"><TableBill table={tb} onChange={() => { void refreshOps() }} /></ul>
+                  </li>
+                ))}</ul>
+                : <p className="cart-empty">{t('noBills')}</p>}
         </aside>
       </div>
 
+      {shiftOpen && <ShiftPanel team={team} onClose={() => { setShiftOpen(false); void shift.refresh() }} />}
       {scanning && <ScanDialog onScan={scanCard} onClose={() => setScanning(false)} />}
+
+      {guarded && (managerId ? (
+        <PinPad
+          title={t('managerPin', { no: guarded.no })}
+          subtitle={<input className="input" value={reason} maxLength={200} placeholder={t('cancelReason')} onChange={e => setReason(e.target.value)} />}
+          onSubmit={cancelWithPin}
+          onCancel={() => setGuarded(null)}
+        />
+      ) : (
+        <div className="scrim" role="presentation" onClick={() => setGuarded(null)}>
+          <div className="modal who" role="dialog" aria-modal="true" aria-label={t('whichManager')} onClick={e => e.stopPropagation()}>
+            <p>{t('needManager', { no: guarded.no })}</p>
+            {managers.map(m => <button key={m.id} type="button" className="btn" onClick={() => setManagerPick(m.id)}>{m.name}</button>)}
+            <button type="button" className="btn ghost" onClick={() => setGuarded(null)}>{t('cancel')}</button>
+          </div>
+        </div>
+      ))}
 
       <div className="strips">
         {loaded && !online && <p className="strip warn" role="status">{t('offlineNote')}</p>}
+        {outbox.waiting.length > 0 && <p className="strip warn" role="status">{t('outboxWaiting', { n: outbox.waiting.length })}</p>}
+        {outbox.refused.map(o => (
+          <p key={o.id} className="strip danger" role="alert">
+            {t('outboxRefused', { r: o.reason === 'sold out' ? t('soldOutReason') : o.reason })}
+            <button type="button" className="btn ghost sm" onClick={() => dismissRefused(o.id)}>{t('dismiss')}</button>
+          </p>
+        ))}
         {closed && <p className="strip danger" role="status">{t('closedNote')}</p>}
         {notice && <p className={`strip ${notice.kind === 'ok' ? 'ok' : 'danger'}`} role={notice.kind === 'ok' ? 'status' : 'alert'}>{notice.text}</p>}
       </div>

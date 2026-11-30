@@ -5,6 +5,7 @@ import { COUNTER } from '../../shared/branch'
 import { fmtMoney } from '../../shared/money'
 import { usePrefs, useT } from '../../shared/prefs-context'
 import { S } from './strings'
+import { printOrder, printReceipt } from '../../shared/print'
 
 interface Props {
   orders: SystemOrder[]
@@ -65,6 +66,8 @@ export function OpenOrders({ orders, onCancel, onSettle, onRelease }: Props) {
                   <button type="button" className="btn sm" onClick={() => onSettle(o.id, 'card')}>{t('payCard')}</button>
                 </>
               )}
+              <button type="button" className="btn sm ghost" onClick={() => printOrder(o, 'kitchen', lang)}>{t('printKitchen')}</button>
+              <button type="button" className="btn sm ghost" onClick={() => void printReceipt(o, lang)}>{t('printReceipt')}</button>
               {cancellable && (
                 <button
                   type="button"

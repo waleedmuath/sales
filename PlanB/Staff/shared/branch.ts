@@ -9,7 +9,10 @@ import type { SystemOrder } from '@shared/orders/types.ts'
   App (BranchGate) before any screen shows, and read by the screens as plain values.
 */
 
-export interface BranchInfo { id: string; ar: string; en: string; deviceId: string; purpose: string; tables: BranchTable[]; currency: string; taxRate: number; tz: string; brand?: Brand }
+export interface BranchInfo { id: string; ar: string; en: string; deviceId: string; purpose: string; tables: BranchTable[]; currency: string; taxRate: number; tz: string; brand?: Brand
+  /** set when the restaurant is linked to the national e-invoicing system: receipts are tax invoices */
+  fotara?: { taxNumber: string; name: string }
+}
 
 /** Who the venue is, as the owner set it in Admin (the demo brand until the branch loads). */
 export const brandOf = (): Brand => BRANCH?.brand ?? DEFAULT_BRAND

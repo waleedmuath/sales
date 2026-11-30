@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useApp } from '../../hooks/useApp';
 import { sfx } from '../../utils/sfx';
@@ -7,7 +7,8 @@ import { reduceMotion } from '../../utils/motion';
 import { useBackLevels } from '../../utils/backStack';
 import { storage } from '../../services/storage';
 import type { SystemOrder } from '@shared/orders/types.ts';
-import { COFFEE_ITEMS, loadMenu, TREAT_ITEMS } from '../menu/data';
+import { COFFEE_ITEMS, loadMenu, pairedTreats, TREAT_ITEMS } from '../menu/data';
+import { allergyConflicts } from '@shared/menu/logic.ts';
 import { addLine, bumpLine, viewCart } from '../menu/cart';
 import { ALLERGENS, MILKS } from '../../constants/cafe';
 import { ApiError } from '../../services/api';
@@ -28,7 +29,9 @@ import {
   IntroPage,
   TreatsPage
 } from '../menu/pages';
-import { euro, itemLabel, setCurrency, wheelStart } from '../menu/model';
+import { cafeHour, euro, habits, itemLabel, itemsOf, learnt, offersFor, setCurrency, treatStart, wheelStart } from '../menu/model';
+import type { Offer } from '../menu/model';
+import { unitPrice } from '@shared/menu/logic.ts';
 import type { Kind, Size, Stage, View } from '../menu/model';
 
 /* coffee-master's Navigator: a stack of pages that fade over each other (300 ms, 800 ms into the
@@ -37,7 +40,7 @@ type RouteData =
   | { name: 'intro' }
   | { name: 'home' }
   | { name: 'details'; kind: Kind; index: number }
-  | { name: 'treats'; coffee: number }
+  | { name: 'treats'; coffee: number; start: number; pick: Offer | null; only: number[] | null }
   | { name: 'checkout'; coffee: number | null; treat: number | null };
 type Route = RouteData & { key: number };
 type Receipt = { order: SystemOrder; date: string };
@@ -339,6 +342,40 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
     allergen: (id: string) => L(ALLERGENS.find(a => a.id === id))
   };
   const cartView = viewCart(server.cart, server.menu, ar, profile.allergies, words);
+
+  /* "goes well with your order": what this branch's guests take with what is in the cart (Shared/menu/suggest.ts) */
+  const loadHistory = server.loadHistory;
+  useEffect(() => { if (signedIn) void loadHistory(); }, [signedIn, loadHistory]);
+  const mine = useMemo(() => (signedIn ? habits(server.history) : {}), [signedIn, server.history]);
+  const hour = cafeHour(server.config?.settings.tz);
+  const avoid = signedIn ? profile.allergies : [];
+  const offersWith = (ids: string[], more: { limit: number; only?: Kind }) => offersFor(server.pairs, server.menu, ids, { hour, mine, allergies: avoid, ...more });
+  /** why an item is offered, in the guest's words; nothing is claimed that the counts do not show */
+  const whyOf = (o: Offer) => (o.reason === 'owner' && o.with
+    ? (ar ? `يُقدَّم مع ${itemLabel(server.menu, o.with, true)}` : `Goes with ${itemLabel(server.menu, o.with, false)}`)
+    : o.reason === 'pair' && o.with
+    ? (ar ? `يُطلب كثيراً مع ${itemLabel(server.menu, o.with, true)}` : `Often with ${itemLabel(server.menu, o.with, false)}`)
+    : o.reason === 'again' ? (ar ? 'من طلباتك المعتادة' : 'One of your usuals') : '');
+  // at the checkout an offer must earn its place: something the counts tie to this cart or to this guest, or
+  // else the kind the cart still lacks (food with drinks, a drink with food). A second coffee "because it sells" is noise.
+  const cartIds = cartView.valid.map(l => l.id);
+  const has = { coffee: COFFEE_ITEMS.some(c => cartIds.includes(c.id)), treat: TREAT_ITEMS.some(t => cartIds.includes(t.id)) };
+  // the owner's own pairings come first: a pizza in the cart offers the salad the owner put with it
+  const ownerOffers: Offer[] = [];
+  for (const id of cartIds) {
+    const src = [...COFFEE_ITEMS, ...TREAT_ITEMS].find(x => x.id === id)?.item;
+    for (const g of src?.goesWith ?? []) {
+      if (cartIds.includes(g) || ownerOffers.some(o => o.id === g)) continue;
+      const ci = COFFEE_ITEMS.findIndex(x => x.id === g), ti = TREAT_ITEMS.findIndex(x => x.id === g);
+      const kind: Kind = ci >= 0 ? 'coffee' : 'treat';
+      const index = ci >= 0 ? ci : ti;
+      if (index < 0) continue;
+      if (avoid.length && allergyConflicts(itemsOf(kind)[index].item, {}, avoid).contains.length) continue;
+      ownerOffers.push({ id: g, kind, index, reason: 'owner', with: id });
+    }
+  }
+  const learnt3 = cartIds.length ? offersWith(cartIds, { limit: 12 }).filter(o => o.reason !== 'usual' || !has[o.kind]) : [];
+  const offers = [...ownerOffers, ...learnt3.filter(o => !ownerOffers.some(x => x.id === o.id))].slice(0, 3);
   const taxRate = server.config?.settings.taxRate ?? 0;
   const tax = Math.round(cartView.subtotal * taxRate * 10) / 1000;
 
@@ -362,12 +399,19 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
       try { if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission(); } catch { /* not offered */ }
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
+      // the visit ended under them (the check was paid, or the table was closed): say exactly why
+      if (err?.status === 403 && err.body.error === 'scan table') {
+        const p = await server.join();
+        showToast(tr(p === 'ok' ? 'pres_joined' : `pres_${p}`));
+        return;
+      }
       showToast(err?.status === 409 && err.body.error === 'sold out'
         ? (ar ? 'صنف في سلتك خلص للتو' : 'Something in your cart just ran out')
         : err?.status === 409 ? (ar ? 'المقهى لا يستقبل طلبات الآن' : 'The café is not taking orders right now')
         : err?.status === 403 && err.body.error === 'scan table' ? tr('pres_ended')
         : err?.status === 403 && err.body.error === 'blocked' ? tr('pres_blocked')
         : err?.status === 429 && err.body.error === 'unpaid orders' ? tr('unpaidMax')
+        : err?.status === 402 ? (ar ? 'الطلب من الموبايل موقوف هسا. اطلب من الكاشير أو النادل' : 'Ordering from the phone is paused. Please order with the cashier or the waiter')
         : (ar ? 'تعذّر الإرسال، حاول مرة أخرى' : 'Could not send, try again'));
     } finally {
       setSending(false);
@@ -420,7 +464,15 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
             onAdd={choice => {
               const item = (r.kind === 'coffee' ? COFFEE_ITEMS : TREAT_ITEMS)[r.index].item;
               server.setCart(c => addLine(c, item, choice));
-              if (r.kind === 'coffee' && TREAT_ITEMS.length) push({ name: 'treats', coffee: r.index });
+              if (r.kind === 'coffee' && TREAT_ITEMS.length) {
+                // the wheel opens on the treat that goes with this order; a branch still too new for that keeps the middle of the list
+                // what the owner set to go with this drink comes first, and alone; else what guests take with it
+                const owner = pairedTreats(item);
+                const best = offersWith([...server.cart.map(l => l.id), item.id], { limit: 1, only: 'treat' })[0] ?? null;
+                const led = best && (best.reason !== 'usual' || learnt(server.pairs));
+                if (owner.length) push({ name: 'treats', coffee: r.index, start: owner[0], pick: null, only: owner });
+                else push({ name: 'treats', coffee: r.index, start: led ? best.index : treatStart(), pick: led && best.reason !== 'usual' ? best : null, only: null });
+              }
               else push({ name: 'checkout', coffee: r.kind === 'coffee' ? r.index : null, treat: r.kind === 'treat' ? r.index : null });
             }}
           />
@@ -431,9 +483,12 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
             stage={stage}
             ar={ar}
             coffee={r.coffee}
+            start={r.start}
+            hint={r.pick ? { index: r.pick.index, text: whyOf(r.pick) } : null}
             register={registerWheel(r.key)}
-            onPick={treat => { server.setCart(c => addLine(c, TREAT_ITEMS[treat].item, {})); push({ name: 'checkout', coffee: r.coffee, treat }); }}
+            onPick={treat => { server.setCart(c => addLine(c, TREAT_ITEMS[treat].item, r.pick?.index === treat ? { sug: true } : {})); push({ name: 'checkout', coffee: r.coffee, treat }); }}
             onSkip={() => push({ name: 'checkout', coffee: r.coffee, treat: null })}
+            only={r.only}
           />
         );
       case 'checkout':
@@ -453,6 +508,17 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
             busy={sending}
             reward={useReward}
             onReward={(server.card?.rewards ?? 0) > 0 ? setUseReward : undefined}
+            offers={offers.map(o => {
+              const it = itemsOf(o.kind)[o.index];
+              return { key: o.id, name: ar ? it.nameAr : it.name, image: it.image, price: unitPrice(it.item, {}), why: whyOf(o) };
+            })}
+            onOffer={i => {
+              const o = offers[i];
+              if (!o) return;
+              server.setCart(c => addLine(c, itemsOf(o.kind)[o.index].item, { sug: true, milk: profile.milk || 'whole' }));
+              sfx.tap();
+              buzz(6, vibRef.current);
+            }}
             onCheckout={() => { void checkout(); }}
           />
         );

@@ -24,6 +24,8 @@ export interface CoffeeItemData {
 
 export interface TreatItemData extends CoffeeItemData {
   calories: string;
+  /** how much of its box the picture should fill: the built-in treats carry their own margin, a photo of a plate does not */
+  k: number;
 }
 
 export const COFFEE_ITEMS: CoffeeItemData[] = [];
@@ -31,9 +33,11 @@ export const TREAT_ITEMS: TreatItemData[] = [];
 
 /** A picture for an item the owner added without one. */
 const FALLBACK = { image: '/media/emblem.png', w: 600, h: 600 };
+/** The built-in menu pictures also come as WebP, 6x lighter: menus saved before the change still name the PNG. */
+const light = (src: string) => (/^\/assets\/images\/.+\.png$/.test(src) ? src.replace(/\.png$/, '.webp') : src);
 
 function view(it: MenuItem): CoffeeItemData {
-  const pic = it.image ? { image: it.image.startsWith('/') ? asset(it.image) : it.image, w: it.w ?? 700, h: it.h ?? 766 } : FALLBACK;
+  const pic = it.image ? { image: it.image.startsWith('/') ? asset(light(it.image)) : it.image, w: it.w ?? 700, h: it.h ?? 766 } : FALLBACK;
   return { id: it.id, name: it.en, nameAr: it.ar, description: it.dEn, descriptionAr: it.dAr, price: it.price, item: it, ...pic };
 }
 
@@ -58,8 +62,14 @@ export function loadMenu(menu: MenuResponse, guest: GuestFilter | null): number 
   const drinks = menu.categories.filter(c => c.kind === 'drink').flatMap(c => c.items).filter(keep);
   const food = menu.categories.filter(c => c.kind === 'food').flatMap(c => c.items).filter(keep);
   COFFEE_ITEMS.splice(0, COFFEE_ITEMS.length, ...drinks.map(view));
-  TREAT_ITEMS.splice(0, TREAT_ITEMS.length, ...food.map(it => ({ ...view(it), calories: it.calories ?? '' })));
+  TREAT_ITEMS.splice(0, TREAT_ITEMS.length, ...food.map(it => { const v = view(it); return { ...v, calories: it.calories ?? '', k: /\/assets\/images\/treat\//.test(v.image) ? 1 : 0.58 }; }));
   return hidden;
+}
+
+/** What the owner offers with an item, as places in TREAT_ITEMS (only the food the guest can have); empty when none. */
+export function pairedTreats(item: MenuItem | undefined): number[] {
+  const want = item?.goesWith ?? [];
+  return want.map(id => TREAT_ITEMS.findIndex(t => t.id === id)).filter(i => i >= 0);
 }
 
 /* every cup and treat fetched up front, so heroes never fly an empty picture */
@@ -69,7 +79,7 @@ export function preloadMenuImages(menu: MenuResponse | null) {
       if (!it.image) continue;
       const img = new Image();
       img.decoding = 'async';
-      img.src = it.image.startsWith('/') ? asset(it.image) : it.image;
+      img.src = it.image.startsWith('/') ? asset(light(it.image)) : it.image;
     }
   }
 }

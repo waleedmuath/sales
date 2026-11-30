@@ -42,7 +42,7 @@ export const TableBillSheet: React.FC = () => {
 
   useEffect(() => {
     void load();
-    const id = setInterval(() => { void load(); }, 3000);
+    const id = setInterval(() => { if (document.visibilityState !== 'hidden') void load(); }, 4000);
     return () => clearInterval(id);
   }, [load]);
 
@@ -79,6 +79,9 @@ export const TableBillSheet: React.FC = () => {
         <span className="tb-sub">{t('billTable', { total: money(bill.total), n: bill.guests.length || 1 })}{bill.paid > 0 ? ` · ${t('billPaidSoFar', { amt: money(bill.paid) })}` : ''}</span>
       </div>
 
+      {!!server.config?.settings.cliqAlias && (
+        <p className="sec-f tb-cliq">{t('billCliq', { alias: server.config.settings.cliqAlias })}</p>
+      )}
       <h3 className="sec-h">{t('billHow')}</h3>
       <div className="seg" role="radiogroup" aria-label={t('billHow')} style={{ '--n': 3 } as React.CSSProperties}>
         <span className="seg-ind" aria-hidden="true" style={{ transform: `translateX(${modeIdx * 100 * dir}%)` }} />

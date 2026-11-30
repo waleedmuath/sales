@@ -57,7 +57,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [branchList, setBranchList] = useState<BranchInfo[]>(() => DEFAULT_BRANCH_LIST)
   const [scope, setScopeState] = useState<string>(() => load<string>(SCOPE_KEY, 'all'))
   const [data, setData] = useState<DataState>(EMPTY)
-  const [ui, setUi] = useState<{ lang: Lang; theme: Theme }>(() => ({ lang: 'ar', theme: 'dark', ...load<Partial<{ lang: Lang; theme: Theme }>>(UI_KEY, {}) }))
+  const [ui, setUi] = useState<{ lang: Lang; theme: Theme }>(() => ({ lang: 'ar', theme: 'light', ...load<Partial<{ lang: Lang; theme: Theme }>>(UI_KEY, {}) }))
   const [now, setNow] = useState(() => Date.now())
   const [toastMsg, setToastMsg] = useState('')
   const [link, setLink] = useState<Store['link']>({ online: false, received: 0, last: null })

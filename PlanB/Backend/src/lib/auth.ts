@@ -98,9 +98,12 @@ export async function isOwnerPhone(env: Env, phone: string): Promise<boolean> {
 }
 
 const LOCK_MS = 60_000
+const MAX_LOCK_MS = 60 * 60_000
 const MAX_TRIES = 5
+/** How long the n-th lock in a row lasts: 1, 2, 4 ... minutes, an hour at most. Guessing a 4 digit PIN this way takes months, not a day. */
+export const lockMs = (locks: number) => Math.min(MAX_LOCK_MS, LOCK_MS * 2 ** Math.max(0, locks))
 
-export interface StaffRow { id: string; branch_id: string; name: string; role: Role; pin_hash: string; pin_salt: string; shift: string | null; active: number; wrong_pins: number; locked_until: number }
+export interface StaffRow { id: string; branch_id: string; name: string; role: Role; pin_hash: string; pin_salt: string; shift: string | null; active: number; wrong_pins: number; locked_until: number; locks: number }
 
 /**
  * Checks a team member's PIN on their branch. `role` limits who may act (a manager for the management
@@ -110,24 +113,27 @@ export async function staffAuth(env: Env, branchId: string, payload: Record<stri
   const id = text(payload.staffId, 64)
   const pin = text(payload.pin, 8)
   let s = id ? await first<StaffRow>(env, 'SELECT * FROM staff WHERE id = ? AND branch_id = ? AND active = 1', id, branchId) : null
-  if (!s && role) s = await first<StaffRow>(env, 'SELECT * FROM staff WHERE branch_id = ? AND role = ? AND active = 1 LIMIT 1', branchId, role)
-  if (!s) s = await first<StaffRow>(env, 'SELECT * FROM staff WHERE branch_id = ? AND active = 1 LIMIT 1', branchId)
+  // a development run may leave the person out; a real deploy always names who is acting
+  if (!s && role && isDev(env)) s = await first<StaffRow>(env, 'SELECT * FROM staff WHERE branch_id = ? AND role = ? AND active = 1 LIMIT 1', branchId, role)
+  if (!s && isDev(env)) s = await first<StaffRow>(env, 'SELECT * FROM staff WHERE branch_id = ? AND active = 1 LIMIT 1', branchId)
   if (!s || (role && s.role !== role) || !isRole(s.role)) return fail(404, 'unknown staff')
   const now = Date.now()
   if (s.locked_until > now) return fail(429, 'locked')
   // development lets any PIN in; a real deploy checks every one, the test PIN 1234 and an empty one included
   if (isDev(env) || (!!pin && (await checkPin(pin, s.pin_hash, s.pin_salt)))) {
-    if (s.wrong_pins) await run(env, 'UPDATE staff SET wrong_pins = 0 WHERE id = ?', s.id)
+    if (s.wrong_pins || s.locks) await run(env, 'UPDATE staff SET wrong_pins = 0, locks = 0 WHERE id = ?', s.id)
     return s
   }
   const n = s.wrong_pins + 1
-  await run(env, 'UPDATE staff SET wrong_pins = ?, locked_until = ? WHERE id = ?', n >= MAX_TRIES ? 0 : n, n >= MAX_TRIES ? now + LOCK_MS : 0, s.id)
+  const lock = n >= MAX_TRIES
+  await run(env, 'UPDATE staff SET wrong_pins = ?, locked_until = ?, locks = ? WHERE id = ?', lock ? 0 : n, lock ? now + lockMs(s.locks ?? 0) : 0, (s.locks ?? 0) + (lock ? 1 : 0), s.id)
   return fail(403, 'wrong pin')
 }
 
 /** A manager's PIN given in the headers of a private read (x-staff-id, x-pin). */
 export const managerFromHeaders = (c: Ctx<Env>, branchId: string) => {
-  const staffId = c.req.headers.get('x-staff-id') || 'st-test-manager'
-  const pin = c.req.headers.get('x-pin') || '1234'
+  // the test manager stands in only on a development run
+  const staffId = c.req.headers.get('x-staff-id') || (isDev(c.env) ? 'st-test-manager' : '')
+  const pin = c.req.headers.get('x-pin') || (isDev(c.env) ? '1234' : '')
   return staffAuth(c.env, branchId, { staffId, pin }, 'manager')
 }

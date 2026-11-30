@@ -14,6 +14,8 @@ export interface LineChoice {
   without?: string[]
   /** ingredient ids of recipe lines doubled */
   extra?: string[]
+  /** added from a "goes well with your order" offer */
+  sug?: true
 }
 
 export interface MenuIndex {
@@ -47,7 +49,8 @@ export function normalizeChoice(item: MenuItem, c: LineChoice): Required<Pick<Li
   const extra = [...new Set(c.extra ?? [])].filter(ing => !without.includes(ing) && recipe.some(r => r.ing === ing && r.extra !== undefined))
   return {
     id: item.id, qty: Math.min(99, Math.max(1, Math.floor(c.qty) || 1)),
-    ...(size ? { size } : {}), ...(milk ? { milk } : {}), ...(without.length ? { without } : {}), ...(extra.length ? { extra } : {})
+    ...(size ? { size } : {}), ...(milk ? { milk } : {}), ...(without.length ? { without } : {}), ...(extra.length ? { extra } : {}),
+    ...(c.sug === true ? { sug: true as const } : {})
   }
 }
 
@@ -150,12 +153,13 @@ function parseItem(raw: unknown, ingredients: ReadonlySet<string>): MenuItem | n
   const diet = ids(r.diet, DIET_IDS)
   const calories = text(r.calories, 20)
   const model3d = parseModel3d(r.model3d)
+  const goesWith = [...new Set((Array.isArray(r.goesWith) ? r.goesWith : []).map(x => text(x, 40)).filter(x => ID.test(x) && x !== id))].slice(0, 8)
   return {
     id, ar: ar || en, en: en || ar, dAr: text(r.dAr, 600), dEn: text(r.dEn, 600), price, al: ids(r.al, ALLERGEN_IDS),
     ...(mayContain.length ? { mayContain } : {}), ...(diet.length ? { diet } : {}),
     ...(image && (image.startsWith('/') || image.startsWith('https://')) ? { image } : {}), ...(w && h ? { w, h } : {}),
     ...(calories ? { calories } : {}), ...(sizes ? { sizes } : {}), ...(r.milk === true ? { milk: true } : {}),
-    ...(recipe.length ? { recipe } : {}), ...(model3d ? { model3d } : {})
+    ...(recipe.length ? { recipe } : {}), ...(model3d ? { model3d } : {}), ...(goesWith.length ? { goesWith } : {})
   }
 }
 
@@ -211,6 +215,13 @@ export function parseMenu(raw: unknown, ingredients: ReadonlySet<string>): MenuD
     categories.push({ id, ar: text(x.ar, 40) || text(x.en, 40) || id, en: text(x.en, 40) || text(x.ar, 40) || id, kind: x.kind === 'food' ? 'food' : 'drink', station, items })
   }
   if (seen.size < 1) return null
+  // a pairing may only name an item that is on the menu
+  for (const c of categories) for (const it of c.items) {
+    if (!it.goesWith) continue
+    const ok = it.goesWith.filter(g => seen.has(g))
+    if (ok.length) it.goesWith = ok
+    else delete it.goesWith
+  }
   return { categories, stations }
 }
 

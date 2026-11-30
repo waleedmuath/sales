@@ -16,7 +16,7 @@
     "erasableSyntaxOnly": true,
     "noFallthroughCasesInSwitch": true
   },
-  "include": ["src", "network.config.ts", "../Shared"],
+  "include": ["src", "platform", "network.config.ts", "../Shared"],
   // drawn in the browser only (WebGL); the Worker never imports it
   "exclude": ["../Shared/menu/viewer3d.ts", "../Shared/brand/theme.ts"]
 }

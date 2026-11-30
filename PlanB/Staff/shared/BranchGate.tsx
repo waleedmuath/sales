@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { getJson, getPairing, pair, setPairing } from './api'
+import { DEMO } from './demo'
 import { applyBranch, type BranchInfo } from './branch'
 import { PrefsButtons } from './PrefsButtons'
 import { useT } from './prefs-context'
@@ -32,7 +33,7 @@ const DEFAULT_BRANCH_INFO: BranchInfo = {
 export function BranchGate({ children }: { children: (branch: BranchInfo) => ReactNode }) {
   const t = useT(S)
   const [paired, setPaired] = useState(() => getPairing())
-  const [branch, setBranch] = useState<BranchInfo | null>(() => DEFAULT_BRANCH_INFO)
+  const [branch, setBranch] = useState<BranchInfo | null>(() => (DEMO ? DEFAULT_BRANCH_INFO : null))
   const [failed, setFailed] = useState(false)
   const [code, setCode] = useState('')
   const [label, setLabel] = useState('')
@@ -50,11 +51,10 @@ export function BranchGate({ children }: { children: (branch: BranchInfo) => Rea
         setBranch(b)
         setFailed(false)
       } catch {
-        if (!stop) {
-          applyBranch(DEFAULT_BRANCH_INFO)
-          setBranch(DEFAULT_BRANCH_INFO)
-          setFailed(false)
-        }
+        if (stop) return
+        // a test build shows the test branch without a server; a real screen says it cannot reach it
+        if (DEMO) { applyBranch(DEFAULT_BRANCH_INFO); setBranch(DEFAULT_BRANCH_INFO); setFailed(false) }
+        else setFailed(true)
       }
     }
     void load()

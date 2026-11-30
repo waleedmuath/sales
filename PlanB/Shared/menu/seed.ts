@@ -22,8 +22,8 @@ export const DRINK_SIZES: MenuSize[] = [
 ]
 
 const sizes = () => DRINK_SIZES.map(s => ({ ...s }))
-const coffee = (n: number) => `/assets/images/coffee/GLASS-${n}.png`
-const treat = (n: number) => `/assets/images/treat/TREAT_${n}.png`
+const coffee = (n: number) => `/assets/images/coffee/GLASS-${n}.webp`
+const treat = (n: number) => `/assets/images/treat/TREAT_${n}.webp`
 
 const CATEGORIES: MenuCategory[] = [
   {

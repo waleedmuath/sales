@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-theme="dark">
+<html lang="ar" dir="rtl" data-theme="light">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -14,7 +14,7 @@
       (function () {
         try {
           var p = JSON.parse(localStorage.getItem('marouf.admin.ui.v1') || 'null');
-          document.documentElement.setAttribute('data-theme', (p && p.theme) || 'dark');
+          document.documentElement.setAttribute('data-theme', (p && p.theme) || 'light');
           var l = (p && p.lang) || 'ar';
           document.documentElement.setAttribute('lang', l);
           document.documentElement.setAttribute('dir', l === 'ar' ? 'rtl' : 'ltr');

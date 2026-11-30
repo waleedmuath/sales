@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { DEMO } from '../../services/demo';
 import { useApp } from '../../hooks/useApp';
 import { ALLERGENS } from '../../constants/cafe';
 import { ApiError } from '../../services/api';
 import { sfx } from '../../utils/sfx';
 import { buzz } from '../../utils/helpers';
 
-type Step = 'phone' | 'code' | 'signup';
+type Step = 'phone' | 'code' | 'signup' | 'quick';
 
 /*
   Signing in is signing up: the guest types their phone number, an SMS code confirms it, and a phone
@@ -74,6 +75,15 @@ export const LoginSheet: React.FC = () => {
     } catch (e) { fail(e); } finally { setBusy(false); }
   };
 
+  const quick = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await server.quickStart(name.trim());
+      done();
+    } catch (e) { fail(e); } finally { setBusy(false); }
+  };
+
   const signUp = async () => {
     setBusy(true);
     setError('');
@@ -97,12 +107,36 @@ export const LoginSheet: React.FC = () => {
         {!server.config?.sms && <p className="sec-f">{t('smsOff')}</p>}
         <div className="stack mt">
           <button className="btn" type="submit" disabled={busy || phone.replace(/\D/g, '').length < 8}>{busy ? t('sending') : t('sendCode')}</button>
-          <button className="btn btn-plain" type="button" onClick={() => {
+          <button className="btn btn-plain" type="button" onClick={() => { setStep('quick'); setError(''); }}>{t('quickBtn')}</button>
+          {DEMO && <button className="btn btn-plain" type="button" onClick={() => {
             void server.signInWithToken('dev-customer-token');
             done();
           }}>
             {prefs.lang === 'ar' ? 'دخول مباشر كضيف تجريبي (بدون رمز)' : 'Instant Test Guest Login (No Code)'}
-          </button>
+          </button>}
+        </div>
+      </form>
+    );
+  }
+
+  if (step === 'quick') {
+    return (
+      <form onSubmit={e => { e.preventDefault(); void quick(); }}>
+        <p className="sheet-lead">{t('quickLead')}</p>
+        <div className="group">
+          <label className="field">
+            <span>{t('name')}</span>
+            <input type="text" autoComplete="given-name" value={name} maxLength={40} placeholder={t('yourName')} onChange={e => setName(e.target.value)} />
+          </label>
+        </div>
+        <p className="sec-f">{t('agreeTerms').split(/(\{terms\}|\{privacy\})/).map((part, i) =>
+          part === '{terms}' ? <a key={i} href="/terms.html" target="_blank" rel="noopener">{t('termsLink')}</a>
+          : part === '{privacy}' ? <a key={i} href="/privacy.html" target="_blank" rel="noopener">{t('privacyLink')}</a>
+          : part)}</p>
+        {error && <p className="form-err" role="alert">{error}</p>}
+        <div className="stack mt">
+          <button className="btn" type="submit" disabled={busy || !name.trim()}>{busy ? t('sending') : t('quickGo')}</button>
+          <button className="btn btn-plain" type="button" onClick={() => { setStep('phone'); setError(''); }}>{t('back')}</button>
         </div>
       </form>
     );
@@ -158,6 +192,10 @@ export const LoginSheet: React.FC = () => {
           <input className="switch" type="checkbox" role="switch" checked={marketing} onChange={e => setMarketing(e.target.checked)} />
         </label>
       </div>
+      <p className="sec-f">{t('agreeTerms').split(/(\{terms\}|\{privacy\})/).map((part, i) =>
+        part === '{terms}' ? <a key={i} href="/terms.html" target="_blank" rel="noopener">{t('termsLink')}</a>
+        : part === '{privacy}' ? <a key={i} href="/privacy.html" target="_blank" rel="noopener">{t('privacyLink')}</a>
+        : part)}</p>
       {error && <p className="form-err" role="alert">{error}</p>}
       <div className="stack mt">
         <button className="btn" type="submit" disabled={busy || !name.trim() || !birthday}>{busy ? t('sending') : t('createAccount')}</button>

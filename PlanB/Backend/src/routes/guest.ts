@@ -1,4 +1,6 @@
+import { subscription } from '../lib/subscription.ts'
 import { COUNTER, isTableId, timeId } from '../../../Shared/ids.ts'
+import { audit } from '../store/audit.ts'
 import { FEEDBACK_TAG_IDS } from '../../../Shared/feedback.ts'
 import { loyaltyOf } from '../../../Shared/customers/logic.ts'
 import { isOpen } from '../../../Shared/orders/types.ts'
@@ -13,8 +15,9 @@ import { smsReady } from '../messaging/sms.ts'
 import { bump, emit, getBranch, listBranches, publicBranch, tablesOf } from '../store/branch.ts'
 import { getCustomer, parseProfile, updateCustomer } from '../store/customers.ts'
 import { menuFor } from '../store/menu.ts'
-import { cancelOrder, createOrder, etaMinutes, memberOrders, orderRow, setOrderStatus, toOrder } from '../store/orders.ts'
+import { cancelOrder, createOrder, etaMinutes, memberOrders, orderRow, toOrder } from '../store/orders.ts'
 import { joinTable, MAX_UNPAID, requireTableSession, unpaidOf } from '../store/presence.ts'
+import { pairModel } from '../store/suggest.ts'
 import { walletLinks, walletReady } from '../wallet/index.ts'
 import { claimUnit, getBill, requestBill, setSplit } from '../store/bills.ts'
 
@@ -22,7 +25,15 @@ import { claimUnit, getBill, requestBill, setSplit } from '../store/bills.ts'
 
 
 export function guestRoutes(r: Router<Env>) {
-  r.get('/api/health', () => json({ ok: true, ts: Date.now() }))
+  /**
+   * For an uptime monitor (UptimeRobot and the like): 200 when the Worker and the database answer, 503
+   * when the database does not. `sms` says whether sign-in codes can go out.
+   */
+  r.get('/api/health', async c => {
+    let db = false
+    try { db = !!(await first(c.env, 'SELECT 1 AS ok')) } catch (e) { console.error('health: database', e) }
+    return json({ ok: db, db, sms: smsReady(c.env), ts: Date.now() }, db ? 200 : 503)
+  })
 
   /** Everything the guest's app needs to start: the branch it was opened at, the others, and the chain's settings. */
   r.get('/api/public/config', async c => {
@@ -34,7 +45,7 @@ export function guestRoutes(r: Router<Env>) {
       branch: branch ? publicBranch(branch) : null,
       branches: branches.map(publicBranch),
       tables: branch ? await tablesOf(c.env, branch.id) : [],
-      settings: { currency: s.currency, taxRate: s.taxRate, openHour: s.openHour, closeHour: s.closeHour, tz: s.tz },
+      settings: { currency: s.currency, taxRate: s.taxRate, openHour: s.openHour, closeHour: s.closeHour, tz: s.tz, cliqAlias: s.cliqAlias },
       brand: s.brand,
       // the guest's phone is asked for its position only when the branch has one and the owner wants the check
       presence: { locate: !!branch && branch.lat !== null && branch.lng !== null && s.presenceRadius > 0, radius: s.presenceRadius, minutes: s.tableSessionMinutes },
@@ -47,6 +58,13 @@ export function guestRoutes(r: Router<Env>) {
     const b = c.url.searchParams.get('b')
     const menu = await menuFor(c.env, b)
     return versioned(c.req, `${menu.rev}-${hash(menu.soldOut.join(','))}`, () => menu)
+  })
+
+  /** What this branch's guests order together, as counts: the guest's app offers "goes well with your order" from it. */
+  r.get('/api/suggest', async c => {
+    const branch = await getBranch(c.env, text(c.url.searchParams.get('b'), 40))
+    const { ts, model } = await pairModel(c.env, branch.id)
+    return versioned(c.req, `s${ts}`, () => model)
   })
 
   /** A guest opened the app from a table's sticker. Counted for the owner (visits per table). */
@@ -93,7 +111,7 @@ export function guestRoutes(r: Router<Env>) {
     const lat = num(body.lat, -90, 90)
     const lng = num(body.lng, -180, 180)
     const pos = lat !== null && lng !== null ? { lat, lng, accuracy: num(body.acc, 0, 100000) ?? undefined } : null
-    const { expires } = await joinTable(c.env, member, branch.id, table, pos)
+    const { expires } = await joinTable(c.env, member, branch.id, table, pos, text(body.k, 32))
     return json({ ok: true, expires })
   })
 
@@ -168,6 +186,27 @@ export function guestRoutes(r: Router<Env>) {
     return json({ customer, card: loyaltyOf(customer) })
   })
 
+  /**
+   * The guest deletes their account. Their name, phone, birthday, allergies and preferences are wiped
+   * at once and every session ends. Orders stay for the café's accounts, with no name on them.
+   */
+  r.del('/api/me', async c => {
+    const id = await requireCustomer(c)
+    const body = await readJson(c.req)
+    if (body.confirm !== 'delete') fail(400, 'confirm')
+    await batch(c.env, [
+      stmt(c.env, `UPDATE customers SET phone = ?, name = '', birthday = NULL, allergies = '[]', severe = '[]', diets = '[]', dislikes = '[]', note = NULL,
+        milk = NULL, sweet = NULL, marketing = 0, last_branch = NULL WHERE id = ?`, `deleted:${id}`, id),
+      stmt(c.env, 'UPDATE orders SET guest = NULL WHERE member_id = ?', id),
+      stmt(c.env, `DELETE FROM sessions WHERE kind = 'customer' AND subject = ?`, id),
+      stmt(c.env, 'DELETE FROM table_sessions WHERE member_id = ?', id),
+      stmt(c.env, 'DELETE FROM passes WHERE member_id = ?', id),
+      stmt(c.env, 'DELETE FROM apple_registrations WHERE serial = ?', id),
+      audit(c.env, null, `guest:${id}`, null, 'guest.deleted', {})
+    ])
+    return json({ ok: true })
+  })
+
   r.get('/api/me/orders', async c => {
     const id = await requireCustomer(c)
     return json({ orders: await memberOrders(c.env, id, 40) })
@@ -196,6 +235,8 @@ export function guestRoutes(r: Router<Env>) {
     const branch = await getBranch(c.env, text(body.b, 40))
     const member = await getCustomer(c.env, id)
     if (member.blocked) fail(403, 'blocked')
+    // the restaurant's subscription ran out (past its grace days): ordering from the phone stops, the till still works
+    if ((await subscription(c.env))?.state === 'suspended') fail(402, 'subscription')
     const table = text(body.table, 16) || COUNTER
     await requireTableSession(c.env, id, branch.id, table)
     await limit(c.env, `order:${id}`, 10, 10 * 60_000)
@@ -204,13 +245,10 @@ export function guestRoutes(r: Router<Env>) {
     return json({ ok: true, ...res })
   })
 
-  /** The guest says they have their order. Only an order that is ready can be collected. */
+  /** Only the waiter marks an order handed over (the waiter's screen, with their PIN); the guest's phone cannot. */
   r.post('/api/me/orders/:id/collected', async c => {
-    const member = await requireCustomer(c)
-    const row = await orderRow(c.env, c.params.id)
-    if (!row || row.member_id !== member) fail(404, 'unknown order')
-    if (row!.cancelled || (row!.status !== 'ready' && row!.status !== 'done')) fail(409, 'not ready')
-    return json({ ok: true, order: await setOrderStatus(c.env, row!.branch_id, row!.id, 'done') })
+    await requireCustomer(c)
+    return fail(403, 'waiter only')
   })
 
   /** The guest changes their mind: only while nothing has been started and nothing paid. */
@@ -220,7 +258,7 @@ export function guestRoutes(r: Router<Env>) {
     if (!row || row.member_id !== member) fail(404, 'unknown order')
     if (row!.cancelled) return json({ ok: true, order: toOrder(row!) })
     if (row!.status !== 'received' || row!.paid) fail(409, 'too late')
-    const order = await cancelOrder(c.env, row!.branch_id, row!.id)
+    const order = await cancelOrder(c.env, row!.branch_id, row!.id, { actor: `guest:${member}`, name: null })
     return json({ ok: true, order })
   })
 

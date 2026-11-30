@@ -53,6 +53,8 @@ export interface MenuItem extends Named {
   recipe?: RecipeLine[]
   /** the item in 3D, made by the owner from one photo (Admin → Menu → 3D) */
   model3d?: Model3D
+  /** what the owner offers with it (item ids, in the owner's order): a coffee → a dessert, a pizza → a salad */
+  goesWith?: string[]
 }
 
 /**

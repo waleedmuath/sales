@@ -15,7 +15,7 @@ export interface CustomerRow {
 }
 
 export const toCustomer = (r: CustomerRow): Customer => ({
-  id: r.id, phone: r.phone, name: r.name, allergies: parse<string[]>(r.allergies, []), diets: parse<string[]>(r.diets, []),
+  id: r.id, phone: r.phone.startsWith('quick:') ? '' : r.phone, ...(r.phone.startsWith('quick:') ? { quick: true } : {}), name: r.name, allergies: parse<string[]>(r.allergies, []), diets: parse<string[]>(r.diets, []),
   severe: parse<string[]>(r.severe, []), dislikes: parse<string[]>(r.dislikes, []), ...(r.note ? { note: r.note } : {}),
   filter: r.filter === 'hide' ? 'hide' : 'warn', points: r.points, rewardsUsed: r.rewards_used, since: r.since,
   marketing: !!r.marketing, lang: r.lang === 'en' ? 'en' : 'ar', blocked: !!r.blocked,
@@ -28,7 +28,7 @@ export const customerRow = (env: Env, id: string) => first<CustomerRow>(env, 'SE
 export async function getCustomer(env: Env, id: string): Promise<Customer> {
   const r = await customerRow(env, id)
   if (r) return toCustomer(r)
-  if (id === 'TESTCARD' || env.ENVIRONMENT === 'development') {
+  if (env.ENVIRONMENT === 'development') {
     return {
       id: id || 'TESTCARD',
       phone: '+962790000002',

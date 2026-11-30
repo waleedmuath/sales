@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { HBars, LineChart, StackBar } from '../components/charts'
 import { Icon } from '../components/Icon'
 import { Card, DateFilter, Delta, Kpi, PageHead, Seg } from '../components/ui'
+import { PairsCard } from '../components/PairsCard'
 import { MENU } from '../data/menu'
 import { compact, csv, download, fmtDec, fmtPct, fmtQty, hourLabel } from '../lib/format'
 import { DAY, addDays, bucketFor, daysIn, isoDate, startOfDay } from '../lib/time'
@@ -92,6 +93,7 @@ export function Reports() {
       )}
 
       {tab === 'items' && (
+        <>
         <Card title={t('allItems')} pad={false}>
           <div className="tbl-wrap">
             <table className="tbl">
@@ -107,6 +109,8 @@ export function Reports() {
             </table>
           </div>
         </Card>
+        <PairsCard />
+        </>
       )}
 
       {tab === 'resources' && (

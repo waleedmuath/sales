@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import { DEMO } from './demo'
 
 /*
   The manager's PIN, kept for as long as this browser tab is open and then forgotten. The management
@@ -8,7 +9,7 @@ const KEY = 'marouf.system.manager.v1'
 
 export interface ManagerAuth { staffId: string; pin: string }
 
-const DEFAULT_MANAGER: ManagerAuth = { staffId: 'st-test-manager', pin: '1234' }
+const DEFAULT_MANAGER: ManagerAuth | null = DEMO ? { staffId: 'st-test-manager', pin: '1234' } : null
 
 function read(): ManagerAuth | null {
   try {

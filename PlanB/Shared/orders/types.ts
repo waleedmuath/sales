@@ -22,6 +22,8 @@ export interface OrderLine {
   extra?: string[]
   /** the station that prepares it, frozen with the order */
   station: string
+  /** the guest added it from a "goes well with your order" offer (Shared/menu/suggest.ts), for the owner's count of what the offers bring */
+  sug?: true
 }
 
 /** What the kitchen must know about a guest's allergies for this order. */

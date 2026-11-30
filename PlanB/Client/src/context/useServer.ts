@@ -5,6 +5,7 @@ import { seedMenu } from '@shared/menu/seed.ts';
 import type { SystemOrder } from '@shared/orders/types.ts';
 import { isOpen } from '@shared/orders/types.ts';
 import type { LineChoice } from '@shared/menu/logic.ts';
+import type { PairModel } from '@shared/menu/suggest.ts';
 import { CART_KEY, PREVIEW, setBrand } from '../constants/cafe';
 import { DEFAULT_BRAND, sanitizeBrand, type Brand } from '@shared/brand/types.ts';
 import { api, ApiError, getToken, setToken } from '../services/api';
@@ -23,7 +24,7 @@ export interface PublicConfig {
   branch: PublicBranch | null;
   branches: PublicBranch[];
   tables: { id: string; seats: number }[];
-  settings: { currency: string; taxRate: number; openHour: number; closeHour: number; tz: string };
+  settings: { currency: string; taxRate: number; openHour: number; closeHour: number; tz: string; cliqAlias?: string };
   brand: Brand;
   /** `locate`: this branch wants the phone's position before a table opens */
   presence: { locate: boolean; radius: number; minutes: number };
@@ -40,7 +41,7 @@ export interface WalletLinks { apple: string | null; google: string | null }
  *   empty      a camera sees nobody there   ended  the table was closed, scan again
  *   blocked    the café stopped this account    login  not signed in
  */
-export type Presence = 'unknown' | 'ok' | 'login' | 'locate' | 'far' | 'empty' | 'ended' | 'blocked' | 'offline';
+export type Presence = 'unknown' | 'ok' | 'login' | 'locate' | 'far' | 'empty' | 'ended' | 'closed' | 'blocked' | 'offline';
 
 const here = (): Promise<{ lat: number; lng: number; acc: number } | null> =>
   new Promise(resolve => {
@@ -105,6 +106,7 @@ export function useServer(lang: 'ar' | 'en') {
   const [config, setConfig] = useState<PublicConfig | null>(() => DEFAULT_CONFIG);
   const [configError, setConfigError] = useState(false);
   const [menu, setMenu] = useState<MenuResponse | null>(() => DEFAULT_MENU);
+  const [pairs, setPairs] = useState<PairModel | null>(null);
   const [customer, setCustomer] = useState<Customer | null>(null);
   const [card, setCard] = useState<LoyaltyCard | null>(null);
   const [wallet, setWallet] = useState<WalletLinks>({ apple: null, google: null });
@@ -156,6 +158,15 @@ export function useServer(lang: 'ar' | 'en') {
     return () => { stop = true; clearInterval(id); };
   }, [config?.branch]);
 
+  // what this branch's guests order together (counts only), for "goes well with your order"; without it the offers follow the menu
+  const branchKey = config?.branch?.id;
+  useEffect(() => {
+    if (!branchKey) return;
+    let stop = false;
+    api<PairModel>(`/api/suggest?b=${encodeURIComponent(branchKey)}`).then(m => { if (!stop && m && typeof m.n === 'number') setPairs(m); }).catch(() => { });
+    return () => { stop = true; };
+  }, [branchKey]);
+
   // a guest who opened the app from a table's sticker is counted once per visit
   useEffect(() => {
     if (!config?.branch || !tableNumber) return;
@@ -191,8 +202,12 @@ export function useServer(lang: 'ar' | 'en') {
   useEffect(() => {
     if (!signedIn) { setOrders([]); return; }
     void loadOrders();
-    const id = setInterval(loadOrders, hasOpen ? 4000 : 20_000);
-    return () => clearInterval(id);
+    // a locked phone or a hidden tab asks nothing (each ask is a paid request); it catches up when seen.
+    // The wallet card's pager tells a guest whose phone is locked that the order is ready.
+    const tick = () => { if (document.visibilityState !== 'hidden') void loadOrders(); };
+    const id = setInterval(tick, hasOpen ? 5000 : 30_000);
+    document.addEventListener('visibilitychange', tick);
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick); };
   }, [signedIn, hasOpen, loadOrders]);
 
   const loadHistory = useCallback(async () => {
@@ -209,14 +224,14 @@ export function useServer(lang: 'ar' | 'en') {
     const pos = config.presence.locate ? await here() : null;
     if (config.presence.locate && !pos) { setPresence('locate'); return 'locate'; }
     try {
-      await api('/api/table/join', { body: { b: config.branch.id, t: tableNumber ?? 'counter', ...(pos ?? {}) } });
+      await api('/api/table/join', { body: { b: config.branch.id, t: tableNumber ?? 'counter', k: (params().get('k') ?? '').trim(), ...(pos ?? {}) } });
       setPresence('ok');
       setAway(null);
       return 'ok';
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
       const why = String(err?.body.error ?? '');
-      const p: Presence = why === 'too far' ? 'far' : why === 'location required' ? 'locate' : why === 'table empty' ? 'empty' : why === 'blocked' ? 'blocked' : err?.status === 401 ? 'login' : 'offline';
+      const p: Presence = why === 'too far' ? 'far' : why === 'location required' ? 'locate' : why === 'table empty' ? 'empty' : why === 'blocked' ? 'blocked' : why === 'table closed' || why === 'old link' ? 'closed' : err?.status === 401 ? 'login' : 'offline';
       if (p === 'far') setAway(Number(err?.body.metres) || null);
       setPresence(p);
       return p;
@@ -261,6 +276,12 @@ export function useServer(lang: 'ar' | 'en') {
     await afterSignIn(r.token);
   }, [afterSignIn, lang]);
 
+  /** Ordering with only a name: no SMS, no loyalty card, and the cashier accepts each order first. */
+  const quickStart = useCallback(async (name: string) => {
+    const r = await api<{ token: string }>('/api/auth/quick', { body: { name, lang } });
+    await afterSignIn(r.token);
+  }, [afterSignIn, lang]);
+
   const signOut = useCallback(async () => {
     await api('/api/auth/logout', { body: {} }).catch(() => { });
     setToken(null);
@@ -270,6 +291,12 @@ export function useServer(lang: 'ar' | 'en') {
     setOrders([]);
     setHistory([]);
   }, []);
+
+  /** Deletes the guest's account on the Backend, then forgets the session here. */
+  const deleteAccount = useCallback(async () => {
+    await api('/api/me', { method: 'DELETE', body: { confirm: 'delete' } });
+    await signOut();
+  }, [signOut]);
 
   const saveProfile = useCallback(async (p: Partial<UserProfile>) => {
     const r = await api<{ customer: Customer; card: LoyaltyCard }>('/api/me', { method: 'PUT', body: p });
@@ -359,10 +386,10 @@ export function useServer(lang: 'ar' | 'en') {
     api('/api/feedback', { body: { b: config?.branch?.id, t: tableNumber, rating, tags, text } }), [config?.branch, tableNumber]);
 
   return {
-    config, configError, menu, branchId, tableNumber,
+    config, configError, menu, pairs, branchId, tableNumber,
     signedIn, customer, profile: toProfile(customer), card, wallet,
     orders, toRate, history, loadHistory,
-    requestCode, verifyCode, register, signOut, saveProfile, signInWithToken: afterSignIn,
+    requestCode, verifyCode, register, quickStart, signOut, deleteAccount, saveProfile, signInWithToken: afterSignIn,
     cart, setCart, placeOrder, collected, cancelOrder, rate, requestService, sendFeedback, loadBill, updateBill,
     presence, away, join
   };

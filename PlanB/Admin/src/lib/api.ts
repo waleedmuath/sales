@@ -3,9 +3,12 @@
   the address Admin is served from, with the owner's session. The session comes from signing in with an
   owner's phone number and an SMS code, and is kept in this browser until it expires or is signed out.
 */
-const KEY = 'planb.admin.session.v1'
+import { DEMO } from './demo'
 
-export const getToken = (): string | null => { try { return localStorage.getItem(KEY) || 'dev-owner-token' } catch { return 'dev-owner-token' } }
+const KEY = 'planb.admin.session.v1'
+const NONE = DEMO ? 'dev-owner-token' : null
+
+export const getToken = (): string | null => { try { return localStorage.getItem(KEY) || NONE } catch { return NONE } }
 export const setToken = (t: string | null) => { try { if (t) localStorage.setItem(KEY, t); else localStorage.removeItem(KEY) } catch { /* storage blocked */ } }
 
 export class ApiError extends Error {

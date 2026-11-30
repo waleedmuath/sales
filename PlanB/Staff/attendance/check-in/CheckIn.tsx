@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { DEMO } from '../../shared/demo'
 import type { PublicStaff } from '@shared/staff/types.ts'
 import { callEvent } from '../../shared/api'
 import { PinPad } from '../../shared/PinPad'
@@ -35,6 +36,8 @@ export function CheckIn() {
   }, [notice])
 
   const doCheckIn = async (s: PublicStaff) => {
+    // a real screen always asks for the person's own PIN; only a test build clocks in with the test PIN
+    if (!DEMO) { setWho(s); return }
     const leaving = !!openRecord(records, s.id)
     const { status, body } = await callEvent<{ record: AttendanceRecord }>(leaving ? 'attendance.out' : 'attendance.in', { staffId: s.id, pin: '1234' })
     if (status === 200 && body) {

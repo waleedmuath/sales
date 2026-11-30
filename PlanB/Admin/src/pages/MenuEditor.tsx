@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { shrinkImage } from '../lib/shrink'
 import { ALLERGENS, DIETS } from '@shared/menu/catalog.ts'
 import { DRINK_SIZES } from '@shared/menu/seed.ts'
 import type { MenuCategory, MenuData, MenuItem, RecipeLine } from '@shared/menu/types.ts'
@@ -7,6 +8,8 @@ import { Badge, Card, PageHead, Seg } from '../components/ui'
 import { Model3DEditor } from '../components/Model3DEditor'
 import { api, ApiError } from '../lib/api'
 import { useStore } from '../store/context'
+import { menuCsv, mergeSheet, parseCsv, readSheet, type SheetProblem } from '@shared/menu/sheet.ts'
+import { readXlsx } from '../lib/xlsx'
 
 type Tab = 'menu' | 'ingredients'
 
@@ -27,6 +30,7 @@ export function MenuEditor() {
   const [open, setOpen] = useState<string | null>(null)
   const [dirty, setDirty] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [sheet, setSheet] = useState<{ text: string; problems: SheetProblem[] } | null>(null)
   const L = (x: { ar: string; en: string }) => (lang === 'ar' ? x.ar : x.en)
 
   useEffect(() => {
@@ -52,13 +56,36 @@ export function MenuEditor() {
     try { setIngredients((await api<{ ingredients: Ingredient[] }>('/api/admin/ingredients', { method: 'PUT', body: { ingredients } })).ingredients); toast(t('saved')) } catch (e) { toast(e instanceof ApiError && typeof e.body.id === 'string' ? `${t('saveFailed')}: ${e.body.id}` : t('saveFailed')) } finally { setBusy(false) }
   }
 
-  const upload = async (catId: string, itemId: string, file: File) => {
+  const upload = async (catId: string, itemId: string, picked: File) => {
     try {
+      const file = await shrinkImage(picked)
       const r = await api<{ src: string }>(`/api/admin/media?name=${encodeURIComponent(file.name)}`, { raw: file, type: file.type })
       const img = new Image()
       img.onload = () => editItem(catId, itemId, it => { it.image = r.src; it.w = img.naturalWidth; it.h = img.naturalHeight })
       img.src = r.src
     } catch { toast(t('saveFailed')) }
+  }
+
+  /** The menu as a CSV that Excel opens (Arabic headers when the console is in Arabic). */
+  const downloadSheet = () => {
+    const url = URL.createObjectURL(new Blob([menuCsv(menu, lang)], { type: 'text/csv;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `menu-${new Date().toISOString().slice(0, 10)}.csv`
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  }
+  const importSheet = async (file: File) => {
+    try {
+      const table = /\.xlsx$/i.test(file.name) ? readXlsx(await file.arrayBuffer()) : parseCsv(await file.text())
+      const { rows, problems, missing } = readSheet(table)
+      if (missing.length) { setSheet({ text: t('sheetMissing', { cols: missing.map(f => f === 'ar' ? t('nameAr') : t('price')).join('، ') }), problems: [] }); return }
+      const r = mergeSheet(menu, rows, { ar: 'أصناف جديدة', en: 'New items' })
+      edit(() => r.menu)
+      setSheet({ text: t('sheetDone', { a: r.added, u: r.updated, c: r.categories }), problems })
+    } catch {
+      setSheet({ text: t('sheetBad'), problems: [] })
+    }
   }
 
   const ingName = (id: string) => (id === 'milk' ? t('guestMilk') : L(ingredients.find(i => i.id === id) ?? { ar: id, en: id }))
@@ -71,6 +98,25 @@ export function MenuEditor() {
       {tab === 'menu' && (
         <>
           <p className="mute small">{t('menuHint')}</p>
+          <Card title={t('sheetTitle')}>
+            <p className="mute small">{t('sheetHint')}</p>
+            <div className="row-gap">
+              <button className="btn sm" type="button" onClick={downloadSheet}>{t('sheetDownload')}</button>
+              <label className="btn sm">{t('sheetImport')}<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void importSheet(f); e.target.value = '' }} /></label>
+            </div>
+            {sheet && (
+              <div className="sheet-result" role="status">
+                <p>{sheet.text}</p>
+                {sheet.problems.length > 0 && (
+                  <ul className="mute small">
+                    {sheet.problems.slice(0, 20).map((p, n) => (
+                      <li key={n}>{t('sheetLine', { n: p.line })}: {p.problem === 'no name' ? t('sheetNoName') : p.problem === 'bad price' ? t('sheetBadPrice', { v: p.value ?? '' }) : t('sheetBadAllergen', { v: p.value ?? '' })}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
+          </Card>
           <Card title={t('stations')}>
             <ul className="br-list">
               {menu.stations.map((s, n) => (
@@ -108,7 +154,7 @@ export function MenuEditor() {
                       <span>{money(it.price)}</span>
                       {!it.recipe?.length && <Badge tone="warn">{t('noRecipe')}</Badge>}
                     </button>
-                    {open === it.id && <ItemForm item={it} ingredients={ingredients} ingName={ingName}
+                    {open === it.id && <ItemForm item={it} menu={menu} ingredients={ingredients} ingName={ingName}
                       onChange={fn => editItem(c.id, it.id, fn)}
                       onUpload={file => { void upload(c.id, it.id, file) }}
                       onRemove={() => edit(m => { const cat = m.categories.find(x => x.id === c.id)!; cat.items = cat.items.filter(x => x.id !== it.id); return m })} />}
@@ -168,8 +214,9 @@ export function MenuEditor() {
   )
 }
 
-function ItemForm({ item, ingredients, ingName, onChange, onUpload, onRemove }: {
+function ItemForm({ item, menu, ingredients, ingName, onChange, onUpload, onRemove }: {
   item: MenuItem
+  menu: MenuData
   ingredients: Ingredient[]
   ingName: (id: string) => string
   onChange: (fn: (it: MenuItem) => void) => void
@@ -209,6 +256,30 @@ function ItemForm({ item, ingredients, ingName, onChange, onUpload, onRemove }: 
       <fieldset><legend>{t('suitsDiets')}</legend>
         {DIETS.map(d => <label key={d.id} className="check"><input type="checkbox" checked={!!item.diet?.includes(d.id)} onChange={() => toggle('diet', d.id)} />{L(d)}</label>)}
         <label className="check"><input type="checkbox" checked={!!item.milk} onChange={e => onChange(it => { it.milk = e.target.checked || undefined })} />{t('guestPicksMilk')}</label>
+      </fieldset>
+
+      <fieldset><legend>{t('goesWith')}</legend>
+        <p className="mute small">{t('goesWithHint')}</p>
+        {(item.goesWith ?? []).length > 0 && <p className="small"><b>{t('goesWithNow')}:</b> {(item.goesWith ?? []).map(g => { const x = menu.categories.flatMap(c => c.items).find(i => i.id === g); return x ? L(x) : g }).join(lang === 'ar' ? '، ' : ', ')}</p>}
+        {menu.categories.map(c => {
+          const others = c.items.filter(x => x.id !== item.id)
+          if (!others.length) return null
+          return (
+            <div key={c.id} className="goes-with">
+              <span className="mute small">{L(c)}</span>
+              <div className="chips">
+                {others.map(x => {
+                  const on = !!item.goesWith?.includes(x.id)
+                  return <button key={x.id} type="button" aria-pressed={on} onClick={() => onChange(it => {
+                    const list = (it.goesWith ?? []).filter(g => g !== x.id)
+                    if (!on) list.push(x.id)
+                    if (list.length) it.goesWith = list.slice(0, 8); else delete it.goesWith
+                  })}>{L(x) || x.id}</button>
+                })}
+              </div>
+            </div>
+          )
+        })}
       </fieldset>
 
       <fieldset><legend>{t('sizes')}</legend>

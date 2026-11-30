@@ -9,6 +9,9 @@
     "typecheck": "npm run typecheck -w Backend && npm run typecheck -w Client && npm run typecheck -w Staff && npm run typecheck -w Admin && npm run typecheck -w Vision",
     "db:migrate": "npm run db:migrate -w Backend",
     "deploy": "npm run build && npm run deploy -w Backend",
-    "demo:publish": "node Backend/scripts/publish-demo.mjs"
+    "demo:publish": "node Backend/scripts/publish-demo.mjs",
+    "almarsam:publish": "node Backend/scripts/publish-almarsam.mjs",
+    "live:publish": "node Backend/scripts/publish-live.mjs",
+    "platform:publish": "node Backend/scripts/publish-platform.mjs"
   }
 }

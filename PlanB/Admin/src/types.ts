@@ -71,6 +71,7 @@ export interface Settings {
   tableSessionMinutes: number
   /** a guest's table order waits for the cashier to send it to the kitchen */
   cashierFirst?: boolean
+  cliqAlias?: string
   nearbyAr: string
   nearbyEn: string
   /** who the venue is: names, tagline, links, Wi-Fi default */

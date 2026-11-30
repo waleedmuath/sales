@@ -8,9 +8,10 @@ import { clock, sinceTs, urgency } from '../../dashboard/modes/urgency'
 
 /* The board only holds open orders, so a ticket is always in one of these three columns. */
 export type Column = 'received' | 'preparing' | 'ready'
-const NEXT: Record<Column, OrderStatus> = { received: 'preparing', preparing: 'ready', ready: 'done' }
+/* the kitchen's last step is ready: handing the order over is the waiter's (Shared/orders/lifecycle.ts moveRefusal) */
+const NEXT: Partial<Record<Column, OrderStatus>> = { received: 'preparing', preparing: 'ready' }
 const PREV: Partial<Record<OrderStatus, OrderStatus>> = { preparing: 'received', ready: 'preparing' }
-const ACTION = { received: 'start', preparing: 'markReady', ready: 'handed' } as const
+const ACTION = { received: 'start', preparing: 'markReady' } as const
 
 interface Props {
   order: SystemOrder
@@ -80,7 +81,9 @@ export function Ticket({ order, station, status, now, mode, onMove }: Props) {
       {others.length > 0 && <p className="ticket-other">{t('otherStations', { n: others.length })}</p>}
 
       <footer className="ticket-f">
-        <button className="btn go" type="button" onClick={() => onMove(order.id, NEXT[status])}>{t(ACTION[status])}</button>
+        {status === 'ready'
+          ? <span className="ticket-wait">{t('toWaiter')}</span>
+          : <button className="btn go" type="button" onClick={() => onMove(order.id, NEXT[status]!)}>{t(ACTION[status])}</button>}
         {prev && <button className="btn ghost" type="button" onClick={() => onMove(order.id, prev)}>{t('undo')}</button>}
       </footer>
     </article>

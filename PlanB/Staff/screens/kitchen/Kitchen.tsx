@@ -15,6 +15,7 @@ import { urgency } from '../../dashboard/modes/urgency'
 import { S } from './strings'
 import { Ticket, type Column } from './Ticket'
 import './kitchen.css'
+import { printOrder } from '../../shared/print'
 
 const COLS = [
   { status: 'received', title: 'colReceived' },
@@ -23,6 +24,7 @@ const COLS = [
 ] as const
 
 const MUTE_KEY = 'marouf.system.kitchen.muted'
+const PRINT_KEY = 'salas.kitchen.autoprint'
 const STATION_KEY = 'planb.staff.kitchen.station'
 const read = (k: string) => { try { return localStorage.getItem(k) } catch { return null } }
 const write = (k: string, v: string) => { try { localStorage.setItem(k, v) } catch { /* storage blocked */ } }
@@ -46,6 +48,21 @@ export function Kitchen() {
   const [muted, setMuted] = useState(() => read(MUTE_KEY) === '1')
   const [station, setStation] = useState(() => { const s = read(STATION_KEY) ?? ''; return STATIONS.some(x => x.id === s) ? s : '' })
   const notice = useKitchenAlerts(orders, loaded, muted)
+
+  // a kitchen with a ticket printer: every order that reaches this screen prints once, on this device only
+  const [autoPrint, setAutoPrint] = useState(() => read(PRINT_KEY) === '1')
+  const printed = useRef<Set<string> | null>(null)
+  useEffect(() => {
+    if (!loaded) return
+    const shown = orders.filter(o => isOpen(o) && !o.held && !o.cancelled)
+    if (!printed.current) { printed.current = new Set(shown.map(o => o.id)); return } // what was already there when the screen opened stays quiet
+    for (const o of shown) {
+      if (printed.current.has(o.id)) continue
+      printed.current.add(o.id)
+      if (autoPrint) printOrder(o, 'kitchen', lang)
+    }
+  }, [orders, loaded, autoPrint, lang])
+  const toggleAutoPrint = () => { const next = !autoPrint; setAutoPrint(next); write(PRINT_KEY, next ? '1' : '0') }
 
   const open = useMemo(() => orders.filter(o => isOpen(o) && !o.held && (!station || (station in o.stations && linesFor(o, station).length > 0))), [orders, station])
   const late = useMemo(() => open.filter(o => {
@@ -84,6 +101,7 @@ export function Kitchen() {
             </div>
           )}
           {loaded && <span className={`pill${online ? ' on' : ''}`}><i />{online ? t('online') : t('offline')}</span>}
+          <button type="button" className={`btn sm${autoPrint ? ' go' : ' ghost'}`} aria-pressed={autoPrint} title={t('autoPrintOn')} onClick={toggleAutoPrint}>🖨 {t('autoPrint')}</button>
           <button className={`icon-btn${muted ? ' off' : ''}`} type="button" onClick={toggleMute} aria-pressed={muted} aria-label={muted ? t('unmute') : t('mute')} title={muted ? t('unmute') : t('mute')}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M11 5 6 9H3v6h3l5 4z" />

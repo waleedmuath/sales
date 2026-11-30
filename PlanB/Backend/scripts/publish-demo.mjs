@@ -14,7 +14,7 @@
   so it is for trying things only: keep the link to yourself and put no real customers in it.
 */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createInterface } from 'node:readline/promises'
 import { fileURLToPath } from 'node:url'
@@ -134,6 +134,9 @@ if (fresh || reseed) {
 
 // 6. the apps
 step('Building the apps (a minute or two)')
+process.env.VITE_DEMO = '1' // the test build: screens start signed in with the test accounts
+// start from an empty folder, so files of an earlier build (a test build among them) are never published
+rmSync(join(backend, 'dist', 'public'), { recursive: true, force: true })
 if (!run('npm run build', { show: true, cwd: root }).ok) stop('The build failed (see above).')
 
 // 7. publish; the first time Cloudflare may ask you to pick your workers.dev name

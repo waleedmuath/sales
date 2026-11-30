@@ -22,6 +22,8 @@ export interface Settings {
   tableSessionMinutes: number
   /** a guest's order from the table waits for the cashier, who sends it to the kitchen; off: it goes straight to the kitchen */
   cashierFirst: boolean
+  /** the venue's CliQ alias (Jordan's instant bank transfer); shown on the guest's bill. '' hides it. Recorded at the till as card (electronic) money */
+  cliqAlias: string
   /** what a wallet pass says on the lock screen near a branch, when no nearby campaign is running */
   nearbyAr: string
   nearbyEn: string
@@ -39,6 +41,7 @@ export const DEFAULT_SETTINGS: Settings = {
   presenceRadius: 150,
   tableSessionMinutes: 180,
   cashierFirst: false,
+  cliqAlias: '',
   nearbyAr: `أنت قريب من ${DEFAULT_BRAND.shortAr}. بطاقة الولاء جاهزة عند الكاشير`,
   nearbyEn: `You are near ${DEFAULT_BRAND.shortEn}. Your loyalty card is ready at the till`,
   brand: DEFAULT_BRAND
@@ -75,6 +78,7 @@ export async function saveSettings(env: Env, patch: Partial<Settings>): Promise<
   next.presenceRadius = int(patch.presenceRadius, 0, 5000) ?? next.presenceRadius
   next.tableSessionMinutes = int(patch.tableSessionMinutes, 30, 720) ?? next.tableSessionMinutes
   if (typeof patch.cashierFirst === 'boolean') next.cashierFirst = patch.cashierFirst
+  if (str(patch.cliqAlias, 40) !== null) next.cliqAlias = str(patch.cliqAlias, 40)!.replace(/[^\p{L}\p{N}_.@+-]/gu, '')
   if (str(patch.nearbyAr, 120) !== null) next.nearbyAr = str(patch.nearbyAr, 120)!
   if (str(patch.nearbyEn, 120) !== null) next.nearbyEn = str(patch.nearbyEn, 120)!
   if (patch.brand !== undefined) next.brand = sanitizeBrand(patch.brand, cur.brand)

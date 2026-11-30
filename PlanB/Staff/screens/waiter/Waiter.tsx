@@ -1,20 +1,21 @@
 import { useMemo, useState } from 'react'
-import { itemName, milkName, modsOf } from '../../data/menu/menu'
+import type { PublicStaff } from '@shared/staff/types.ts'
+import { itemName, milkName } from '../../data/menu/menu'
 import { COUNTER, tableStates, type Call, type TableInfo } from '../../shared/branch'
 import { isOpen, type SystemOrder } from '@shared/orders/types.ts'
 import { useOrders } from '../../data/orders/useOrders'
 import { OBJECT_NAMES } from '@shared/cameras/types.ts'
 import { attentionKeys, useWaiterAlerts } from '../../notifications/useWaiterAlerts'
 import { useAudioArmed } from '../../notifications/useAudioArmed'
-import { sendEvent } from '../../shared/api'
-import { fmtMoney } from '../../shared/money'
+import { callEvent, sendEvent } from '../../shared/api'
+import { PinPad } from '../../shared/PinPad'
+import { usePolled } from '../../shared/usePolled'
 import { ModeBadge } from '../../shared/ModeBadge'
 import { PrefsButtons } from '../../shared/PrefsButtons'
 import { usePrefs, useT } from '../../shared/prefs-context'
 import { useNow } from '../../shared/useNow'
 import { useOps } from '../../shared/useOps'
 import { S } from './strings'
-import { TableBill } from './TableBill'
 import './waiter.css'
 
 const MUTE_KEY = 'marouf.system.waiter.muted'
@@ -23,6 +24,17 @@ const readMuted = () => {
 }
 
 const NO_CALLS: Call[] = []
+const NO_TEAM: PublicStaff[] = []
+
+/** The waiter signed in on this screen. Kept for this browser tab only, so a closed tab asks again. */
+type OnDuty = { staffId: string; pin: string; name: string }
+const DUTY_KEY = 'salas.waiter.duty'
+const readDuty = (): OnDuty | null => {
+  try { const v = JSON.parse(sessionStorage.getItem(DUTY_KEY) ?? 'null') as OnDuty | null; return v?.staffId && v.pin ? v : null } catch { return null }
+}
+const saveDuty = (d: OnDuty | null) => {
+  try { if (d) sessionStorage.setItem(DUTY_KEY, JSON.stringify(d)); else sessionStorage.removeItem(DUTY_KEY) } catch { /* storage blocked */ }
+}
 const rank = { ready: 0, preparing: 1, received: 2, done: 3 } as const
 
 const clock = (ms: number) => {
@@ -31,14 +43,14 @@ const clock = (ms: number) => {
 }
 
 /**
- * The waiter's board. A guest's order from their table reaches the kitchen at once and lands here as
- * "collect payment": the waiter goes to the table, takes cash or card, and marks it paid. When the
- * table is done the waiter closes it, which ends the guest's right to order from that table.
+ * The waiter's board. The cashier accepts each order and takes the money; the kitchen marks it ready and
+ * it shows here. Only the waiter marks it handed over, with their own PIN (the Backend checks it). The
+ * waiter answers the tables' calls and closes a finished table; money is never taken on this screen.
  */
 export function Waiter() {
   const t = useT(S)
   const { lang } = usePrefs()
-  const { orders, online, loaded, skew, setStatus, settle } = useOrders()
+  const { orders, online, loaded, skew, deliver: handOver } = useOrders()
   const { ops, mode, refresh } = useOps()
   const calls = ops?.calls ?? NO_CALLS
   const now = useNow(1000) + skew
@@ -51,6 +63,18 @@ export function Waiter() {
   useWaiterAlerts(orders, calls, loaded, muted)
 
   const tables = useMemo(() => tableStates(orders, calls), [orders, calls])
+  // each table's link key: none means the visit was closed and the table waits to be opened again
+  const linksQ = usePolled<{ branch: string; tables: { table: string; key: string | null }[] }>('api/staff/table-links', 5000)
+  const keyOf = (table: string) => linksQ.data?.tables.find(x => x.table === table)?.key ?? null
+  const linkOf = (table: string) => { const k = keyOf(table); return k && linksQ.data ? `/?b=${encodeURIComponent(linksQ.data.branch)}&t=${table}&k=${k}` : null }
+  const [copied, setCopied] = useState(false)
+  const openTable = async (table: string) => {
+    setFailed(!(await sendEvent('table.open', { table })))
+    await linksQ.refresh()
+  }
+  const copy = async (href: string) => {
+    try { await navigator.clipboard.writeText(new URL(href, location.href).href); setCopied(true); setTimeout(() => setCopied(false), 1500) } catch { /* no clipboard */ }
+  }
   const waiting = useMemo(() => attentionKeys(orders, calls).size, [orders, calls])
   const lost = ops?.lost ?? []
 
@@ -65,8 +89,36 @@ export function Waiter() {
     setFailed(!ok)
     await refresh()
   }
-  const deliver = async (id: string) => { setFailed(!(await setStatus(id, 'done'))) }
-  const pay = async (id: string, how: 'cash' | 'card') => { setFailed(!(await settle(id, how))) }
+  // who is handing orders over: picked once, their PIN checked by the Backend
+  const team = usePolled<{ staff: PublicStaff[] }>('api/staff', 60_000).data?.staff ?? NO_TEAM
+  const waiters = team.filter(s => s.role === 'waiter')
+  const [duty, setDuty] = useState<OnDuty | null>(readDuty)
+  const [signIn, setSignIn] = useState<{ pick: PublicStaff | null; then?: string } | null>(null)
+  const signOut = () => { saveDuty(null); setDuty(null) }
+
+  const deliverAs = async (id: string, who: OnDuty) => {
+    const status = await handOver(id, { staffId: who.staffId, pin: who.pin })
+    // a PIN that stopped working (changed, or the person left) asks for the waiter again
+    if (status === 403 || status === 404) { signOut(); setSignIn({ pick: null, then: id }); return }
+    setFailed(status !== 200)
+  }
+  const deliver = async (id: string) => {
+    if (duty) await deliverAs(id, duty)
+    else setSignIn({ pick: waiters.length === 1 ? waiters[0] : null, then: id })
+  }
+  const checkPin = async (pin: string): Promise<string | null> => {
+    const who = signIn?.pick
+    if (!who) return null
+    const { status } = await callEvent('auth.check', { staffId: who.id, pin, role: 'waiter' })
+    if (status !== 200) return t(status === 429 ? 'lockedPin' : status === 404 ? 'notWaiter' : 'wrongPin')
+    const d = { staffId: who.id, pin, name: who.name }
+    saveDuty(d)
+    setDuty(d)
+    const then = signIn?.then
+    setSignIn(null)
+    if (then) await deliverAs(then, d)
+    return null
+  }
   const resolve = async (id: string, status: 'returned' | 'dismissed') => {
     setFailed(!(await sendEvent('lost.resolve', { id, status })))
     await refresh()
@@ -76,13 +128,11 @@ export function Waiter() {
     setFailed(!(await sendEvent('table.close', { table })))
     setClosing(null)
     await refresh()
+    await linksQ.refresh()
   }
 
   const here = (table: string) => !sel || table === sel
   const queueCalls = calls.filter(c => here(c.table)).sort((a, b) => a.ts - b.ts)
-  // orders to be paid at the table, oldest first
-  // with a table open, its shared bill (split by the guests) replaces the order-by-order list
-  const toPay = orders.filter(o => !o.cancelled && !o.paid && o.table !== COUNTER && here(o.table) && !sel).sort((a, b) => a.ts - b.ts)
   const queueOrders = orders
     .filter(o => isOpen(o) && o.table !== COUNTER && here(o.table))
     .sort((a, b) => rank[a.status] - rank[b.status] || a.ts - b.ts)
@@ -95,6 +145,9 @@ export function Waiter() {
         <h1 className="top-title">{t('title')}</h1>
         <ModeBadge mode={mode} />
         <div className="top-a">
+          {duty
+            ? <button type="button" className="btn ghost sm" onClick={signOut} title={t('switchWaiter')}>{t('onDuty', { name: duty.name })}</button>
+            : <button type="button" className="btn ghost sm" onClick={() => setSignIn({ pick: waiters.length === 1 ? waiters[0] : null })}>{t('whoAmI')}</button>}
           {loaded && <span className={`pill${online ? ' on' : ''}`}><i />{online ? t('online') : t('offline')}</span>}
           <button className={`icon-btn${muted ? ' off' : ''}`} type="button" onClick={toggleMute} aria-pressed={muted} aria-label={muted ? t('unmute') : t('mute')} title={muted ? t('unmute') : t('mute')}>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -110,7 +163,10 @@ export function Waiter() {
         <section className="floor" aria-label={t('tables')}>
           <h2>{t('tables')}</h2>
           <div className="tiles">
-            {tables.map(info => <Tile key={info.table} info={info} selected={sel === info.table} label={t(`s_${info.status}`)} onClick={() => setSel(sel === info.table ? null : info.table)} />)}
+            {tables.map(info => {
+              const shut = !!linksQ.data && !keyOf(info.table) && info.status === 'free'
+              return <Tile key={info.table} info={info} closed={shut} selected={sel === info.table} label={t(shut ? 's_closed' : `s_${info.status}`)} onClick={() => setSel(sel === info.table ? null : info.table)} />
+            })}
           </div>
         </section>
 
@@ -120,6 +176,27 @@ export function Waiter() {
             {sel && <button type="button" className="btn sm ghost" onClick={() => setSel(null)}>{t('all')}</button>}
           </div>
           <ul className="queue-list">
+            {selected && linksQ.data && (
+              <li className="qi table-link">
+                {keyOf(selected.table)
+                  ? (
+                    <>
+                      <p>{t('linkNow')}</p>
+                      <code dir="ltr">{`t=${selected.table} · k=${keyOf(selected.table)}`}</code>
+                      <div className="qi-b">
+                        <a className="btn go" href={linkOf(selected.table)!} target="_blank" rel="noreferrer">{t('openLink')}</a>
+                        <button type="button" className="btn ghost" onClick={() => { void copy(linkOf(selected.table)!) }}>{copied ? t('copied') : t('copyLink')}</button>
+                      </div>
+                    </>
+                  )
+                  : (
+                    <>
+                      <p>{t('closedNote')}</p>
+                      <button type="button" className="btn go" onClick={() => { void openTable(selected.table) }}>{t('openTable')}</button>
+                    </>
+                  )}
+              </li>
+            )}
             {selected && (
               <li className="qi">
                 <a className="btn" href={`#/cashier?table=${selected.table}`}>{t('takeOrder')}</a>
@@ -136,25 +213,13 @@ export function Waiter() {
                   : <button type="button" className="btn ghost" onClick={() => setClosing(selected.table)}>{t('closeTable')}</button>}
               </li>
             )}
-            {selected && selected.unpaid.length > 0 && <TableBill key={selected.table} table={selected.table} onChange={() => { void refresh() }} />}
+            {selected && selected.unpaid.length > 0 && <li className="qi"><p>{t('unpaidAtCashier', { n: selected.unpaid.length })}</p></li>}
             {queueCalls.map(c => (
               <li key={`call-${c.table}-${c.kind}`} className={`qi call ${c.kind}`}>
                 <div className="qi-top"><b>{t('table', { n: c.table })}</b><span className="qi-t">{clock(now - c.ts)}</span></div>
-                <p>{t(`call_${c.kind}`)}</p>
-                {c.kind === 'bill' && sel !== c.table
-                  ? <button type="button" className="btn go" onClick={() => setSel(c.table)}>{t('openBill')}</button>
-                  : <button type="button" className="btn go" onClick={() => { void answer(c.table, c.kind) }}>{t('answered')}</button>}
-              </li>
-            ))}
-            {toPay.map(o => (
-              <li key={`pay-${o.id}`} className="qi pay">
-                <div className="qi-top"><b>#{o.no}</b><span className="qi-where">{t('table', { n: o.table })}</span><span className="chip warn">{t('toPay')}</span><span className="qi-t">{clock(now - o.ts)}</span></div>
-                <p>{o.lines.map(l => `${l.qty}× ${itemName(l.id, lang)}${modsOf(l, lang).length ? ` (${modsOf(l, lang).join(lang === 'ar' ? '، ' : ', ')})` : ''}`).join(' · ')}</p>
-                <p className="qi-total">{fmtMoney(o.total)}{o.guest ? ` · ${o.guest.name}` : ''}</p>
-                <div className="qi-b">
-                  <button type="button" className="btn go" onClick={() => { void pay(o.id, 'cash') }}>{t('paidCash')}</button>
-                  <button type="button" className="btn go" onClick={() => { void pay(o.id, 'card') }}>{t('paidCard')}</button>
-                </div>
+                <p>{t(`call_${c.kind}`)}{c.kind === 'bill' ? ` · ${t('billAtCashier')}` : ''}</p>
+                {/* the bill call stays until the cashier takes the money */}
+                {c.kind !== 'bill' && <button type="button" className="btn go" onClick={() => { void answer(c.table, c.kind) }}>{t('answered')}</button>}
               </li>
             ))}
             {lost.filter(l => here(l.table)).map(l => (
@@ -168,7 +233,7 @@ export function Waiter() {
               </li>
             ))}
             {queueOrders.map(o => <OrderItem key={o.id} order={o} now={now} onDeliver={() => { void deliver(o.id) }} />)}
-            {!queueCalls.length && !queueOrders.length && !toPay.length && <li className="queue-empty">{t(sel ? 'nothingHere' : 'nothing')}</li>}
+            {!queueCalls.length && !queueOrders.length && <li className="queue-empty">{t(sel ? 'nothingHere' : 'nothing')}</li>}
           </ul>
         </aside>
       </div>
@@ -178,14 +243,26 @@ export function Waiter() {
         {loaded && !online && <p className="strip warn" role="status">{t('offlineNote')}</p>}
         {failed && <p className="strip danger" role="alert">{t('failed')}</p>}
       </div>
+
+      {signIn && (signIn.pick ? (
+        <PinPad title={t('waiterPin', { name: signIn.pick.name })} onSubmit={checkPin} onCancel={() => setSignIn(null)} />
+      ) : (
+        <div className="scrim" role="presentation" onClick={() => setSignIn(null)}>
+          <div className="modal who" role="dialog" aria-modal="true" aria-label={t('whoAmI')} onClick={e => e.stopPropagation()}>
+            <p>{waiters.length ? t('pickWaiter') : t('noWaiters')}</p>
+            {waiters.map(w => <button key={w.id} type="button" className="btn" onClick={() => setSignIn({ ...signIn, pick: w })}>{w.name}</button>)}
+            <button type="button" className="btn ghost" onClick={() => setSignIn(null)}>{t('cancel')}</button>
+          </div>
+        </div>
+      ))}
     </div>
   )
 }
 
-function Tile({ info, selected, label, onClick }: { info: TableInfo; selected: boolean; label: string; onClick: () => void }) {
+function Tile({ info, selected, closed, label, onClick }: { info: TableInfo; selected: boolean; closed?: boolean; label: string; onClick: () => void }) {
   const ready = info.orders.filter(o => o.status === 'ready').length
   return (
-    <button type="button" className={`tile ${info.status}${selected ? ' sel' : ''}`} aria-pressed={selected} onClick={onClick}>
+    <button type="button" className={`tile ${info.status}${closed ? ' closed' : ''}${selected ? ' sel' : ''}`} aria-pressed={selected} onClick={onClick}>
       <span className="tile-n">{info.table}</span>
       <span className="tile-s">{label}</span>
       {info.orders.length > 0 && <span className="tile-c">{ready > 0 ? `${ready}/${info.orders.length}` : info.orders.length}</span>}

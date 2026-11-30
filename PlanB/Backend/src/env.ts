@@ -25,8 +25,16 @@ export interface Env {
   APPLE_WWDR_CERT?: string
   GOOGLE_WALLET_SA_EMAIL?: string
   GOOGLE_WALLET_SA_KEY?: string
+  /** the platform this restaurant pays (see src/lib/subscription.ts); all three or none */
+  PLATFORM_URL?: string
+  PLATFORM_VENUE?: string
+  PLATFORM_VENUE_KEY?: string
+  /** where tax invoices go; only set to try the link against a stand-in, the national system's address otherwise (store/fotara.ts) */
+  JOFOTARA_URL?: string
   /** development only: a fixed sign-in code for testing, never used when ENVIRONMENT=production */
   DEV_OTP?: string
+  /** development only: 'on' checks table sessions and table links as a real deploy does (the in-browser demo) */
+  TABLE_CHECK?: string
 }
 
 /**

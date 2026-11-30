@@ -1,4 +1,6 @@
+import { subscription } from '../lib/subscription.ts'
 import { isBranchId, timeId } from '../../../Shared/ids.ts'
+import { audit, auditLines } from '../store/audit.ts'
 import { maskPhone } from '../../../Shared/customers/logic.ts'
 import { parseMenu } from '../../../Shared/menu/logic.ts'
 import { UNITS } from '../../../Shared/inventory/types.ts'
@@ -15,9 +17,12 @@ import { clockOf, getSettings, saveSettings } from '../lib/settings.ts'
 import { smsReady } from '../messaging/sms.ts'
 import { bump, getBranch, listBranches, modeOf, publicBranch, tablesOf, type BranchRow } from '../store/branch.ts'
 import { toCustomer, type CustomerRow } from '../store/customers.ts'
-import { getIngredients, getMenu, getRetired, menuFor, saveMenu, soldOutOf, stockOf } from '../store/menu.ts'
+import { getIngredients, getMenu, getRetired, menuFor, menuIndex, saveMenu, soldOutOf, stockOf } from '../store/menu.ts'
 import { ordersBetween } from '../store/orders.ts'
 import { walletReady } from '../wallet/index.ts'
+import { suggestReport } from '../store/suggest.ts'
+import { cancelPurchase, checkBranch, placeOrder, receiveOrder, restockState, saveRestock, saveSuppliers } from '../store/restock.ts'
+import { flushFotara, fotaraList, fotaraView, getFotara, resendFotara, saveFotara } from '../store/fotara.ts'
 import { updateGoogleClass } from '../wallet/google.ts'
 import { audienceOf, AUDIENCES } from '../jobs/audience.ts'
 import { branchStaff, newPairingCode, saveStaff } from './staff.ts'
@@ -65,8 +70,122 @@ export function adminRoutes(r: Router<Env>) {
     return json({ phone, services: { sms: smsReady(c.env), ...walletReady(c.env), apns: !!c.env.APNS, publicUrl: c.env.PUBLIC_URL } })
   })
 
+  /** The restaurant's subscription with the platform, for the banner in Admin; null when this copy has none. */
+  r.get('/api/admin/subscription', async c => { await requireOwner(c); return json({ subscription: await subscription(c.env, true) }) })
+
+  /*
+    The national e-invoicing link (store/fotara.ts): the restaurant's tax details and keys, and the
+    documents sent so far. The secret key is never sent back; `hasSecret` says one is saved.
+  */
+  const fotaraState = async (env: Env) => ({ config: fotaraView(await getFotara(env), (await getSettings(env)).taxRate), ...(await fotaraList(env)) })
+  r.get('/api/admin/fotara', async c => { await requireOwner(c); return json(await fotaraState(c.env)) })
+  r.put('/api/admin/fotara', async c => {
+    const owner = await requireOwner(c)
+    const body = await readJson(c.req)
+    const saved = await saveFotara(c.env, body)
+    await audit(c.env, null, owner, null, 'fotara.saved', { enabled: saved.enabled, track: saved.track, taxNumber: saved.taxNumber, keyChanged: typeof body.secretKey === 'string' && !!body.secretKey.trim() }).run()
+    // what waited for the details to be complete goes now
+    c.exec.waitUntil(flushFotara(c.env, 20).then(() => {}, e => console.error('fotara', e)))
+    return json(await fotaraState(c.env))
+  })
+  r.post('/api/admin/fotara/:n/resend', async c => {
+    await requireOwner(c)
+    const doc = await resendFotara(c.env, Number(c.params.n))
+    if (!doc) return fail(404, 'unknown document')
+    return json(await fotaraState(c.env))
+  })
+  /** One document as it was sent, and the system's answer to it, for sorting out a refusal with the accountant. */
+  r.get('/api/admin/fotara/:n', async c => {
+    await requireOwner(c)
+    const d = await first<{ id: string; xml: string; raw: string | null; error: string | null; status: string }>(c.env, 'SELECT id, xml, raw, error, status FROM fotara_docs WHERE n = ?', Number(c.params.n))
+    return d ? json(d) : fail(404, 'unknown document')
+  })
+
+  /** "Goes well with your order": what goes together at a branch and what the offers brought in. */
+  r.get('/api/admin/suggest', async c => {
+    await requireOwner(c)
+    const branch = await getBranch(c.env, text(c.url.searchParams.get('branch'), 40))
+    return json(await suggestReport(c.env, branch.id))
+  })
+
+  /* ---------- running low: warnings and orders to suppliers (store/restock.ts) ---------- */
+
+  r.get('/api/admin/restock', async c => {
+    await requireOwner(c)
+    const branch = await getBranch(c.env, text(c.url.searchParams.get('branch'), 40))
+    return json(await restockState(c.env, branch.id))
+  })
+  /** Looks at the stock now instead of waiting for the next check (and warns as the check would). */
+  r.post('/api/admin/restock/check', async c => {
+    await requireOwner(c)
+    const branch = await getBranch(c.env, text((await readJson(c.req)).branch, 40))
+    const r = await checkBranch(c.env, branch.id)
+    return json({ ...(await restockState(c.env, branch.id)), told: r.told, sentTo: r.sentTo })
+  })
+  /* ---------- "sold out today": the owner's quick switch, the same one the manager has on the staff screen ---------- */
+  r.get('/api/admin/soldout', async c => {
+    await requireOwner(c)
+    const branch = await getBranch(c.env, text(c.url.searchParams.get('branch'), 40))
+    return json({ soldOut: await soldOutOf(c.env, branch.id) })
+  })
+  r.put('/api/admin/soldout', async c => {
+    await requireOwner(c)
+    const p = await readJson(c.req)
+    const branch = await getBranch(c.env, text(p.branch, 40))
+    const id = text(p.id, 40)
+    const { items } = await menuIndex(c.env)
+    if (!items.has(id)) fail(404, 'unknown item')
+    await batch(c.env, [
+      p.soldOut === true ? stmt(c.env, 'INSERT OR IGNORE INTO sold_out (branch_id, item_id) VALUES (?, ?)', branch.id, id) : stmt(c.env, 'DELETE FROM sold_out WHERE branch_id = ? AND item_id = ?', branch.id, id),
+      bump(c.env, branch.id)
+    ])
+    return json({ soldOut: await soldOutOf(c.env, branch.id) })
+  })
+  r.put('/api/admin/restock/config', async c => {
+    const owner = await requireOwner(c)
+    const body = await readJson(c.req)
+    const cfg = await saveRestock(c.env, body)
+    await audit(c.env, null, owner, null, 'restock.saved', { sms: cfg.sms, auto: cfg.auto, phones: cfg.phones.length }).run()
+    return json({ config: cfg })
+  })
+  r.put('/api/admin/suppliers', async c => {
+    const owner = await requireOwner(c)
+    const body = await readJson(c.req, 200_000)
+    const suppliers = await saveSuppliers(c.env, body.suppliers, body.assign)
+    await audit(c.env, null, owner, null, 'suppliers.saved', { count: suppliers.length }).run()
+    return json({ suppliers })
+  })
+  r.post('/api/admin/purchases', async c => {
+    const owner = await requireOwner(c)
+    const body = await readJson(c.req, 100_000)
+    const branch = await getBranch(c.env, text(body.branch, 40))
+    return json(await placeOrder(c.env, branch.id, body, owner, { sms: body.sms === true }))
+  })
+  r.post('/api/admin/purchases/:id/receive', async c => {
+    const owner = await requireOwner(c)
+    return json({ order: await receiveOrder(c.env, text(c.params.id, 64), (await readJson(c.req)).lines, owner) })
+  })
+  r.post('/api/admin/purchases/:id/cancel', async c => {
+    const owner = await requireOwner(c)
+    return json({ order: await cancelPurchase(c.env, text(c.params.id, 64), owner) })
+  })
+
   r.get('/api/admin/settings', async c => { await requireOwner(c); return json(await getSettings(c.env)) })
-  r.put('/api/admin/settings', async c => { await requireOwner(c); return json(await saveSettings(c.env, await readJson(c.req))) })
+  r.put('/api/admin/settings', async c => {
+    const owner = await requireOwner(c)
+    const body = await readJson(c.req)
+    const saved = await saveSettings(c.env, body)
+    await audit(c.env, null, owner, null, 'settings.saved', { keys: Object.keys(body).slice(0, 30) }).run()
+    return json(saved)
+  })
+
+  /** Who did what: cancelled orders, changes to the menu, the settings, the team and the devices. Newest first. */
+  r.get('/api/admin/audit', async c => {
+    await requireOwner(c)
+    const branch = c.url.searchParams.get('branch')
+    const before = num(c.url.searchParams.get('before'), 1, Number.MAX_SAFE_INTEGER)
+    return json({ lines: await auditLines(c.env, branch && branch !== 'all' ? branch : null, 100, before) })
+  })
 
   /* ---------- branches ---------- */
 
@@ -89,7 +208,7 @@ export function adminRoutes(r: Router<Env>) {
     await batch(c.env, [
       stmt(c.env, 'INSERT INTO branches (id, name_ar, name_en, address, phone, lat, lng, wifi_ssid, wifi_password, mode, mode_ts, call_key, created) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
         id, f.name_ar || f.name_en, f.name_en || f.name_ar, f.address, f.phone, f.lat, f.lng, f.wifi_ssid, f.wifi_password, 'open', now, newToken(), now),
-      ...tables.map(t => stmt(c.env, 'INSERT INTO branch_tables (branch_id, id, seats) VALUES (?, ?, ?)', id, t.id, t.seats))
+      ...tables.map(t => stmt(c.env, 'INSERT INTO branch_tables (branch_id, id, seats, link_key) VALUES (?, ?, ?, lower(hex(randomblob(4))))', id, t.id, t.seats))
     ])
     await refreshPassLocations(c)
     return json({ ok: true, branch: ownerBranch(await getBranch(c.env, id)) })
@@ -106,13 +225,14 @@ export function adminRoutes(r: Router<Env>) {
   })
 
   r.del('/api/admin/branches/:id', async c => {
-    await requireOwner(c)
+    const owner = await requireOwner(c)
     const b = await getBranch(c.env, c.params.id)
     const confirm = c.url.searchParams.get('confirm')
     if (confirm !== b.id) fail(400, 'confirm with the branch id')
     await batch(c.env, [
       stmt(c.env, 'DELETE FROM sessions WHERE branch_id = ?', b.id),
-      stmt(c.env, 'DELETE FROM branches WHERE id = ?', b.id)
+      stmt(c.env, 'DELETE FROM branches WHERE id = ?', b.id),
+      audit(c.env, null, owner, null, 'branch.deleted', { id: b.id, ar: b.name_ar, en: b.name_en })
     ])
     await refreshPassLocations(c)
     return json({ ok: true })
@@ -124,7 +244,7 @@ export function adminRoutes(r: Router<Env>) {
     const tables = parseTables((await readJson(c.req)).tables)
     await batch(c.env, [
       stmt(c.env, 'DELETE FROM branch_tables WHERE branch_id = ?', b.id),
-      ...tables.map(t => stmt(c.env, 'INSERT INTO branch_tables (branch_id, id, seats) VALUES (?, ?, ?)', b.id, t.id, t.seats)),
+      ...tables.map(t => stmt(c.env, 'INSERT INTO branch_tables (branch_id, id, seats, link_key) VALUES (?, ?, ?, lower(hex(randomblob(4))))', b.id, t.id, t.seats)),
       bump(c.env, b.id)
     ])
     return json({ ok: true, tables })
@@ -145,8 +265,9 @@ export function adminRoutes(r: Router<Env>) {
   })
 
   r.del('/api/admin/branches/:id/devices/:device', async c => {
-    await requireOwner(c)
+    const owner = await requireOwner(c)
     await run(c.env, `DELETE FROM sessions WHERE kind = 'device' AND branch_id = ? AND subject = ?`, c.params.id, c.params.device)
+    await audit(c.env, c.params.id, owner, null, 'device.removed', { device: c.params.device }).run()
     return json({ ok: true })
   })
 
@@ -158,14 +279,18 @@ export function adminRoutes(r: Router<Env>) {
   })
 
   r.post('/api/admin/branches/:id/staff', async c => {
-    await requireOwner(c)
+    const owner = await requireOwner(c)
     const b = await getBranch(c.env, c.params.id)
-    return json({ ok: true, staff: await saveStaff(c.env, b.id, await readJson(c.req)) })
+    const body = await readJson(c.req)
+    const staff = await saveStaff(c.env, b.id, body)
+    await audit(c.env, b.id, owner, null, 'staff.saved', { id: staff.id, name: staff.name, role: staff.role, pinChanged: body.pin !== undefined && body.pin !== '' }).run()
+    return json({ ok: true, staff })
   })
 
   r.del('/api/admin/branches/:id/staff/:staff', async c => {
-    await requireOwner(c)
-    await batch(c.env, [stmt(c.env, 'UPDATE staff SET active = 0 WHERE id = ? AND branch_id = ?', c.params.staff, c.params.id), bump(c.env, c.params.id)])
+    const owner = await requireOwner(c)
+    await batch(c.env, [stmt(c.env, 'UPDATE staff SET active = 0 WHERE id = ? AND branch_id = ?', c.params.staff, c.params.id), bump(c.env, c.params.id),
+      audit(c.env, c.params.id, owner, null, 'staff.removed', { id: c.params.staff })])
     return json({ ok: true })
   })
 
@@ -183,7 +308,8 @@ export function adminRoutes(r: Router<Env>) {
     const hi = prevRange ? Math.max(to, prevRange.to) : to
     const now = Date.now()
     const [orders, open, waste, attendance, onShift, visits, ingredients, stock, cameras, soldOut, menu, clock] = await Promise.all([
-      ordersBetween(c.env, b.id, lo, hi),
+      // an order the cashier has not accepted yet is not a sale: the owner's numbers leave it out
+      ordersBetween(c.env, b.id, lo, hi).then(os => os.filter(o => !o.held)),
       ordersBetween(c.env, b.id, now - 3 * DAY, now + DAY),
       all<{ id: string; ts: number; kind: 'ingredient' | 'item'; ref: string; qty: number; reason: string; cost: number }>(c.env, 'SELECT id, ts, kind, ref, qty, reason, cost FROM waste WHERE branch_id = ? AND ts >= ? AND ts < ?', b.id, lo, hi),
       all<{ id: string; staff_id: string; in_ts: number; out_ts: number | null }>(c.env, 'SELECT id, staff_id, in_ts, out_ts FROM attendance WHERE branch_id = ? AND in_ts >= ? AND in_ts < ?', b.id, lo, hi),
@@ -218,7 +344,7 @@ export function adminRoutes(r: Router<Env>) {
     const where = branch ? 'branch_id = ? AND ts >= ? AND ts < ?' : 'ts >= ? AND ts < ?'
     const args = branch ? [branch, from, to] : [from, to]
     const [orders, usage, moves, waste, reviews, feedback, scans, ingredients, menu, retired] = await Promise.all([
-      ordersBetween(c.env, branch, from, to),
+      ordersBetween(c.env, branch, from, to).then(os => os.filter(o => !o.held)),
       all<{ id: string; usage: string | null }>(c.env, `SELECT id, usage FROM orders WHERE ${where}`, ...args),
       all<{ id: string; branch_id: string; ingredient_id: string; ts: number; qty: number; kind: string; unit_cost: number | null }>(c.env, `SELECT id, branch_id, ingredient_id, ts, qty, kind, unit_cost FROM stock_moves WHERE ${where} AND kind IN ('receive', 'count')`, ...args),
       all<{ id: string; branch_id: string; ts: number; kind: string; ref: string; qty: number; reason: string; note: string | null; cost: number }>(c.env, `SELECT * FROM waste WHERE ${where}`, ...args),
@@ -248,10 +374,17 @@ export function adminRoutes(r: Router<Env>) {
   })
 
   r.put('/api/admin/menu', async c => {
-    await requireOwner(c)
+    const owner = await requireOwner(c)
     const ingredients = new Set((await getIngredients(c.env, true)).map(i => i.id))
     const menu = parseMenu(await readJson(c.req, 600_000), ingredients) ?? fail(400, 'bad menu')
+    const before = await menuIndex(c.env)
     const rev = await saveMenu(c.env, menu)
+    // what changed in prices, and what was added or removed, so a price nobody agreed to can be traced
+    const after = new Map(menu.categories.flatMap(cat => cat.items.map(i => [i.id, i] as const)))
+    const prices = [...after.values()].filter(i => before.items.has(i.id) && before.items.get(i.id)!.price !== i.price).map(i => ({ id: i.id, from: before.items.get(i.id)!.price, to: i.price })).slice(0, 40)
+    const added = [...after.keys()].filter(id => !before.items.has(id)).slice(0, 40)
+    const removed = [...before.items.keys()].filter(id => !after.has(id)).slice(0, 40)
+    await audit(c.env, null, owner, null, 'menu.saved', { rev, prices, added, removed }).run()
     // every branch's screens read the menu again
     await run(c.env, 'UPDATE branches SET rev = rev + 1')
     return json({ ok: true, rev })

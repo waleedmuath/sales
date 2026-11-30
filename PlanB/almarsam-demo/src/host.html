@@ -1,0 +1,107 @@
+<title>سلس للمرسم</title>
+<link rel="icon" href="seed-media/almarsam-emblem.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--blue:#272D9D;--blue-2:#1d2278;--lime:#B3DC16;--red:#C0262D;--bg:#f3f4fa;--ink:#141638;--mute:#5d6187;--card:#fff;--line:#dfe1f0}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0f1130;--ink:#eef0ff;--mute:#a3a7d0;--card:#191c45;--line:#2b2f66}}
+:root[data-theme="dark"]{--bg:#0f1130;--ink:#eef0ff;--mute:#a3a7d0;--card:#191c45;--line:#2b2f66}
+*{box-sizing:border-box}html,body{margin:0;height:100%}
+html,body{height:100%}body{background:var(--bg);color:var(--ink);font-family:Cairo,system-ui,sans-serif;display:flex;flex-direction:column}
+header{background:var(--blue);color:#fff;display:flex;align-items:center;gap:14px;padding:10px 16px;flex-wrap:wrap;border-bottom:5px solid var(--lime)}
+header .logo{height:46px;background:#fff;border-radius:12px;padding:4px 10px}
+header .t{flex:1;min-width:160px}header h1{margin:0;font-size:18px;font-weight:800}header p{margin:0;font-size:12.5px;opacity:.85}
+nav{display:flex;gap:6px;flex-wrap:wrap}
+nav button{font:inherit;font-weight:700;font-size:14px;border:0;border-radius:999px;padding:7px 14px;background:rgba(255,255,255,.12);color:#fff;cursor:pointer}
+nav button[aria-pressed="true"]{background:var(--lime);color:var(--blue-2)}
+.tools{display:flex;gap:6px}.tools button{font:inherit;font-size:12.5px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:10px;padding:5px 10px;cursor:pointer}
+main{flex:1;min-height:0;padding:12px;display:flex;gap:12px}
+.pane{background:var(--card);border:1px solid var(--line);border-radius:18px;display:flex;flex-direction:column;overflow:hidden;min-width:0}
+.pane h2{margin:0;font-size:13.5px;padding:7px 12px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center;gap:8px}
+.pane h2 small{color:var(--mute);font-weight:600}
+.pane h2 a{color:var(--blue);font-size:12px;text-decoration:none;font-weight:700}
+.newlink{margin-inline-start:auto;margin-inline-end:8px;font:inherit;font-size:11.5px;font-weight:700;border:0;border-radius:999px;padding:4px 10px;background:var(--blue);color:#fff;cursor:pointer}
+:root[data-theme="dark"] .pane h2 a{color:var(--lime)}
+iframe{border:0;flex:1;width:100%;background:#fff}
+.all{display:grid;grid-template-columns:400px 1fr 1fr;grid-template-rows:1fr 1fr;gap:12px;width:100%}
+.all .lead{grid-row:1 / span 2}
+.one{width:100%}.one.phone{max-width:430px;margin:0 auto}
+.boot{margin:auto;text-align:center;color:var(--mute)}.boot img{width:220px;display:block;margin:0 auto 14px}
+.note{font-size:12px;color:var(--mute);padding:0 16px 10px;text-align:center}
+@media (max-width:700px){header{gap:8px;padding:8px 12px}header .logo{height:36px}header p{display:none}header .t{min-width:0}nav{order:3;width:100%;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}nav button{white-space:nowrap;font-size:13px;padding:6px 12px}.note{font-size:11px}main{padding:8px}}
+@media (max-width:1000px){.all{grid-template-columns:1fr;grid-template-rows:none}.all .pane{height:80vh}.all .phone{grid-row:auto}main{overflow:auto;display:block}.one{height:calc(100dvh - 140px)}}
+body.solo-mode header,body.solo-mode .note{display:none}body.solo-mode main{padding:0}iframe.solo{width:100%;height:100%;border:0;display:block}
+#intro{position:fixed;inset:0;z-index:50;background:#fff;display:flex;align-items:center;justify-content:center;transition:opacity .5s}#intro.gone{opacity:0;pointer-events:none}#intro iframe{border:0;width:100%;height:100%;background:#fff}#intro button{position:absolute;bottom:max(20px,env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);font:inherit;font-weight:700;font-size:13px;border:1px solid #d9dcef;background:#fff;color:#272D9D;border-radius:999px;padding:6px 16px;cursor:pointer}
+</style>
+<script>document.documentElement.lang="ar";document.documentElement.dir="rtl"</script>
+<div id="intro"><iframe src="intro.html#splash" title="المرسم"></iframe><button id="skip">تخطّي</button></div>
+<header>
+  <img class="logo" src="seed-media/almarsam-logo.png" alt="المرسم">
+  <div class="t"><h1>سلس × المرسم</h1><p>نسخة تجربة كاملة: كل الشاشات شغّالة مع بعض بنفس المتصفح</p></div>
+  <nav id="nav"></nav>
+  <div class="tools"><button id="reset" title="يرجّع كل إشي لأول مرة">ابدأ من جديد</button></div>
+</header>
+<main id="main"><div class="boot"><img src="seed-media/almarsam-logo.png" alt=""><div>عم بجهّز المرسم…</div></div></main>
+<div class="note">نسخة تجربة: البيانات محفوظة بمتصفحك بس. رمز الدخول لأي رقم 123456 · مشرف 1234 · كاشير 2345 · نادل 3456 · مطبخ 4567</div>
+<script src="salas-server.js"></script>
+<script>
+const SOLO = window.SOLO || ''
+const PAGES = { client: 'customer.html', cashier: 'cashier.html', kitchen: 'kitchen.html', waiter: 'waiter.html', owner: 'owner.html' }
+const VIEWS = {
+  all: { label: 'كل الشاشات' },
+  client: { label: 'الزبون (طاولة 5)', src: 'client.html?b=test&t=05', phone: true },
+  cashier: { label: 'الكاشير', src: 'staff.html#/cashier' },
+  kitchen: { label: 'المطبخ', src: 'staff.html#/kitchen' },
+  waiter: { label: 'النادل', src: 'staff.html#/waiter' },
+  owner: { label: 'صاحب المحل', src: 'admin.html', phone: true },
+  staff: { label: 'كل شاشات الموظفين', src: 'staff.html#/' },
+  staffhome: { label: 'شاشة الزبون عند الكاشير', src: 'staff.html#/display', hidden: true }
+}
+// the guest's link carries the table's key, which changes after every closed check (see the waiter's screen)
+const CLIENT_BASE = VIEWS.client.src
+const qs = new URLSearchParams(location.search)
+if (SOLO === 'client' && qs.get('t')) VIEWS.client.src = CLIENT_BASE.replace(/b=[^&]*&t=\d+/, 'b=' + encodeURIComponent(qs.get('b') || 'test') + '&t=' + qs.get('t')) + (qs.get('k') ? '&k=' + encodeURIComponent(qs.get('k')) : '')
+let liveKey = null, paneKey = null
+async function tableKey() {
+  try {
+    const r = await SALAS.fetch('/api/staff/table-links', { headers: { Authorization: 'Bearer dev-staff-token' } }, '/api/staff/table-links')
+    const j = await r.json(); return (j.tables.find(x => x.table === '05') || {}).key || null
+  } catch (e) { return null }
+}
+function clientSrc(k) { return CLIENT_BASE + (k ? '&k=' + k : '') }
+async function syncKey() {
+  if (SOLO === 'client' && qs.get('t')) return
+  liveKey = await tableKey()
+  const a = document.querySelector('[data-pane=client] h2 a'); if (a) a.href = 'customer.html?b=test&t=05' + (liveKey ? '&k=' + liveKey : '')
+  const nb = document.getElementById('newLink'); if (nb) nb.hidden = !liveKey || liveKey === paneKey
+}
+SALAS.introPlaying = !SOLO
+if (SOLO) { document.body.classList.add('solo-mode'); document.getElementById('intro').remove() }
+const intro = document.getElementById('intro'); const endIntro = () => { if (!intro) return; SALAS.introPlaying = false; intro.classList.add('gone'); setTimeout(() => intro.remove(), 600) }; if (intro) { document.getElementById('skip').onclick = endIntro; setTimeout(endIntro, 5800) }
+const nav = document.getElementById('nav'), main = document.getElementById('main')
+let cur = null
+function pane(k, cls) {
+  const v = VIEWS[k]
+  const client = k === 'client' && !SOLO
+  if (client) paneKey = liveKey
+  const src = client ? clientSrc(liveKey) : v.src
+  const href = client ? 'customer.html?b=test&t=05' + (liveKey ? '&k=' + liveKey : '') : PAGES[k]
+  const fresh = client ? `<button id="newLink" class="newlink" hidden onclick="reloadClient()" title="الطاولة انفتحت لزبائن جدد: افتح رابطها الجديد">رابط القعدة الجديدة ↻</button>` : ''
+  return `<section class="pane ${cls || ''} ${v.phone ? 'phone' : ''}" data-pane="${k}"><h2>${v.label}${fresh}${href ? `<a href="${href}" target="_blank" rel="noopener">افتح لحاله ↗</a>` : ''}</h2><iframe src="${src}" title="${v.label}" allow="clipboard-write"></iframe></section>`
+}
+function reloadClient() { const f = document.querySelector('[data-pane=client] iframe'); if (!f || !liveKey) return; paneKey = liveKey; f.src = clientSrc(liveKey); document.getElementById('newLink').hidden = true }
+function show(k) {
+  if (SOLO) { k = SOLO; const v = VIEWS[k]; const src = k === 'client' && !qs.get('t') ? clientSrc(liveKey) : v.src; main.innerHTML = `<iframe class="solo" src="${src}" title="${v.label}" allow="clipboard-write"></iframe>`; document.title = v.label + ' · المرسم'; return }
+  if (!VIEWS[k] || VIEWS[k].hidden) k = innerWidth < 1000 ? 'client' : 'all'
+  cur = k
+  nav.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.k === k))
+  main.innerHTML = k === 'all' ? `<div class="all">${pane('client', 'lead')}${pane('cashier')}${pane('kitchen')}${pane('waiter')}${pane('staffhome')}</div>` : pane(k, 'one')
+}
+for (const [k, v] of Object.entries(VIEWS)) { if (v.hidden) continue; const b = document.createElement('button'); b.textContent = v.label; b.dataset.k = k; b.onclick = () => { location.hash = k }; nav.append(b) }
+addEventListener('hashchange', () => show(location.hash.slice(1)))
+document.getElementById('reset').onclick = async () => { if (!confirmReset()) return; await SALAS_START(true); await syncKey(); show(cur) }
+function confirmReset() { const b = document.getElementById('reset'); if (b.dataset.sure) { delete b.dataset.sure; b.textContent = 'ابدأ من جديد'; return true } b.dataset.sure = 1; b.textContent = 'متأكد؟ اكبس كمان مرة'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'ابدأ من جديد' }, 4000); return false }
+SALAS.onChange(() => { void syncKey() })
+setInterval(() => { void syncKey() }, 4000)
+SALAS_START(false).then(syncKey).then(() => show(location.hash.slice(1))).catch(e => { main.innerHTML = '<div class="boot">صار خطأ بالتشغيل: ' + e.message + '</div>'; console.error(e) })
+</script>

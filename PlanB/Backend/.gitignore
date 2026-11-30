@@ -4,3 +4,6 @@ dist
 .dev.vars
 # the test copy settings written by scripts/publish-demo.mjs (your own Cloudflare ids)
 wrangler.demo.jsonc
+# each real restaurant's settings written by scripts/publish-live.mjs
+wrangler.*.jsonc
+!wrangler.jsonc

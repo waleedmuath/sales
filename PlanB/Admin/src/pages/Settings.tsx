@@ -57,8 +57,9 @@ export function Settings() {
           </div>
           <p className="mute small">{t('taxHint')}</p>
           <p className="mute small">{t('presenceHint')}</p>
-          <label className="check"><input type="checkbox" checked={!!draft.cashierFirst} onChange={e => set('cashierFirst', e.target.checked)} />{t('cashierFirst')}</label>
-          <p className="mute small">{t('cashierFirstHint')}</p>
+          <p className="mute small">{t('cashierFirst')}</p>
+          <label className="field"><span>{t('cliqAlias')}</span><input className="input" dir="ltr" maxLength={40} value={draft.cliqAlias ?? ''} placeholder="MAROUFCAFE" onChange={e => set('cliqAlias', e.target.value)} /></label>
+          <p className="mute small">{t('cliqHint')}</p>
           <button className="btn primary" type="button" disabled={!changed} onClick={() => setSettings(draft)}>{t('save')}</button>
         </Card>
 
@@ -74,6 +75,8 @@ export function Settings() {
             <label className="field"><span>{t('vbDomain')}</span><input className="input" dir="ltr" maxLength={60} value={b.domain} onChange={e => setB('domain', e.target.value)} /></label>
             <label className="field"><span>{t('vbWifiSsid')}</span><input className="input" dir="ltr" maxLength={60} value={b.wifiSsid} onChange={e => setB('wifiSsid', e.target.value)} /></label>
             <label className="field"><span>{t('vbWifiPass')}</span><input className="input" dir="ltr" maxLength={60} value={b.wifiPassword} onChange={e => setB('wifiPassword', e.target.value)} /></label>
+            <label className="field wide"><span>{t('vbLoyAr')}</span><input className="input" maxLength={120} value={b.loyaltyAr} placeholder="المشروب رقم 10 مجاناً" onChange={e => setB('loyaltyAr', e.target.value)} /></label>
+            <label className="field wide"><span>{t('vbLoyEn')}</span><input className="input" dir="ltr" maxLength={120} value={b.loyaltyEn} placeholder="Every 10th drink free" onChange={e => setB('loyaltyEn', e.target.value)} /></label>
           </div>
           <label className="field"><span>{t('vbKind')}</span>
             <Seg<Brand['kind']> value={b.kind} onChange={v => setB('kind', v)} options={[{ id: 'cafe', label: t('vbCafe') }, { id: 'hotel', label: t('vbHotel') }]} />

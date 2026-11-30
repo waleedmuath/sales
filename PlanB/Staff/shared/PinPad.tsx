@@ -47,6 +47,9 @@ export function PinPad({ title, subtitle, onSubmit, onCancel }: Props) {
   // a physical keyboard works too
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
+      // typing in a field beside the pad (a reason, a note) is not the PIN
+      const el = e.target as HTMLElement | null
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) { if (e.key === 'Escape') onCancel(); return }
       if (/^\d$/.test(e.key)) press(e.key)
       else if (e.key === 'Backspace') press('back')
       else if (e.key === 'Escape') onCancel()

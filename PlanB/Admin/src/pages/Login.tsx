@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DEMO } from '../lib/demo'
 import { Card } from '../components/ui'
 import { api, ApiError } from '../lib/api'
 import { useStore } from '../store/context'
@@ -37,9 +38,9 @@ export function Login() {
             <label className="field"><span>{t('loginPhone')}</span><input className="input" type="tel" dir="ltr" autoComplete="tel" value={phone} onChange={e => setPhone(e.target.value)} /></label>
             {error && <p className="br-err" role="alert">{error}</p>}
             <button className="btn primary" type="submit" disabled={busy || phone.replace(/\D/g, '').length < 8}>{t('loginSend')}</button>
-            <button className="btn" type="button" onClick={() => signIn('dev-owner-token')}>
+            {DEMO && <button className="btn" type="button" onClick={() => signIn('dev-owner-token')}>
               {lang === 'ar' ? 'دخول مباشر كمالك (بدون رمز)' : 'Instant Owner Login (No Code)'}
-            </button>
+            </button>}
           </form>
         ) : (
           <form className="form-grid one" onSubmit={e => { e.preventDefault(); void verify() }}>

@@ -24,6 +24,9 @@
   // every minute: scheduled notifications, late orders, campaigns (once a day), cleanup
   "triggers": { "crons": ["* * * * *"] },
 
+  // errors and request logs kept by Cloudflare (dashboard → Workers → Logs), so a problem can be traced afterwards
+  "observability": { "enabled": true },
+
   // any picture imported by the Worker's code is bundled as data (the wallet pass pictures are not:
   // `npm run build` copies them to the static files, see src/wallet/images.ts)
   "rules": [{ "type": "Data", "globs": ["**/*.png"], "fallthrough": true }],

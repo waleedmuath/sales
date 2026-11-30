@@ -25,11 +25,13 @@ import { bump, emit, getBranch, modeOf, tablesOf } from '../store/branch.ts'
 import { customerByPhone, getCustomer } from '../store/customers.ts'
 import { texts } from '../messaging/texts.ts'
 import { getIngredients, getMenu, ingredientMap, menuIndex, stockMoves, stockOf } from '../store/menu.ts'
-import { cancelOrder, closeFolio, createOrder, openFolios, ordersBetween, releaseOrder, screenOrders, setOrderStatus, settleOrder } from '../store/orders.ts'
+import { cancelOrder, orderRow, closeFolio, createOrder, openFolios, ordersBetween, releaseOrder, screenOrders, setOrderStatus, settleOrder } from '../store/orders.ts'
+import { closeShift, openShift, shiftState } from '../store/shifts.ts'
 import { audioState, audioTag, controlAudio, saveAudio } from '../store/audio.ts'
-import { closeTableStmts } from '../store/presence.ts'
+import { closeTableStmts, openTable, unpaidAt } from '../store/presence.ts'
 import { wasteAdvice } from '../store/waste.ts'
 import { clearBillStmts, getBill, payShare, setSplit } from '../store/bills.ts'
+import { flushFotara, fotaraOfOrder, fotaraView, getFotara } from '../store/fotara.ts'
 import { saveUpload } from './media.ts'
 import { passChanged } from '../wallet/index.ts'
 
@@ -99,11 +101,31 @@ export function staffRoutes(r: Router<Env>) {
     return json({ ok: true, token, deviceId, purpose: row!.purpose, branch: { id: b.id, ar: b.name_ar, en: b.name_en } })
   })
 
+  /** Each table's current link key (null: closed, waiting to be opened for new guests). */
+  r.get('/api/staff/table-links', async c => {
+    const { branchId } = await requireDevice(c)
+    const rows = await all<{ id: string; link_key: string | null; last_seen: number | null }>(c.env, 'SELECT id, link_key, last_seen FROM branch_tables WHERE branch_id = ? ORDER BY id', branchId)
+    return json({ branch: branchId, tables: rows.map(r => ({ table: r.id, key: r.link_key, lastSeen: r.last_seen })) })
+  })
+
   r.get('/api/branch', async c => {
     const { branchId, deviceId, purpose } = await requireDevice(c)
     const b = await getBranch(c.env, branchId)
     const s = await getSettings(c.env)
-    return json({ id: b.id, ar: b.name_ar, en: b.name_en, deviceId, purpose, tables: await tablesOf(c.env, b.id), currency: s.currency, taxRate: s.taxRate, tz: s.tz, brand: s.brand })
+    const f = fotaraView(await getFotara(c.env), s.taxRate)
+    return json({
+      id: b.id, ar: b.name_ar, en: b.name_en, deviceId, purpose, tables: await tablesOf(c.env, b.id), currency: s.currency, taxRate: s.taxRate, tz: s.tz, brand: s.brand,
+      // the national e-invoicing link is on: receipts carry the seller's tax number and the invoice's QR
+      ...(f.ready ? { fotara: { taxNumber: f.taxNumber, name: f.name } } : {})
+    })
+  })
+
+  /** The tax invoice of an order, for its receipt: the number, and the QR once the national system accepted it. */
+  r.get('/api/fotara', async c => {
+    const { branchId } = await requireDevice(c)
+    const row = await orderRow(c.env, text(c.url.searchParams.get('order'), 64))
+    if (!row || row.branch_id !== branchId) return fail(404, 'unknown order')
+    return json({ doc: await fotaraOfOrder(c.env, row.id) })
   })
 
   r.get('/api/orders', async c => {
@@ -145,6 +167,12 @@ export function staffRoutes(r: Router<Env>) {
     const table = text(c.url.searchParams.get('table'), 16)
     if (!(await first(c.env, 'SELECT 1 FROM branch_tables WHERE branch_id = ? AND id = ?', branchId, table))) fail(404, 'unknown table')
     return json({ bill: await getBill(c.env, branchId, table) })
+  })
+
+  /** The drawer: the open shift with what should be in it so far, and the last closed shifts. */
+  r.get('/api/shift', async c => {
+    const { branchId } = await requireDevice(c)
+    return json(await shiftState(c.env, branchId))
   })
 
   r.get('/api/staff', async c => {
@@ -239,12 +267,12 @@ export function staffRoutes(r: Router<Env>) {
   })
 
   r.post('/api/events', async c => {
-    const { branchId } = await requireDevice(c)
+    const { branchId, deviceId } = await requireDevice(c)
     const body = await readJson(c.req)
     const type = text(body.type, 40)
     const payload = (body.payload && typeof body.payload === 'object' ? body.payload : {}) as Record<string, unknown>
     if (!type) fail(400, 'type required')
-    return applyEvent(c, branchId, type, payload)
+    return applyEvent(c, branchId, type, payload, deviceId)
   })
 }
 
@@ -269,9 +297,11 @@ export async function branchReport(env: Env, branchId: string, period: ReportPer
 const ok = (extra: Record<string, unknown> = {}) => json({ ok: true, ...extra })
 
 /** Everything a screen of the branch can do, by event type. */
-async function applyEvent(c: Ctx<Env>, branchId: string, type: string, p: Record<string, unknown>): Promise<Response> {
+async function applyEvent(c: Ctx<Env>, branchId: string, type: string, p: Record<string, unknown>, deviceId = 'unknown'): Promise<Response> {
   const env = c.env
   const now = Date.now()
+  /** money changed hands: what waits for the national e-invoicing system goes now, after the answer to the screen */
+  const taxInvoices = () => c.exec.waitUntil(flushFotara(env).then(() => {}, e => console.error('fotara', e)))
 
   switch (type) {
     case 'order.created': {
@@ -281,11 +311,19 @@ async function applyEvent(c: Ctx<Env>, branchId: string, type: string, p: Record
       const source = p.source === 'waiter' ? 'waiter' : 'cashier'
       const res = await createOrder(env, branchId, p, source, member)
       if (member) c.exec.waitUntil(passChanged(env, [member.id]).catch(e => console.error('pass', e)))
+      if (res.order.paid) taxInvoices()
       return ok(res)
     }
     case 'order.status': {
       const before = (await screenOrders(env, branchId, now)).find(o => o.id === text(p.id, 64))
-      const order = await setOrderStatus(env, branchId, text(p.id, 64), p.status, text(p.station, 20) || undefined)
+      // handing an order over is the waiter's alone: their PIN is checked, and the record keeps their name
+      let waiter: { id: string; name: string } | undefined
+      if (p.status === 'done') {
+        if (!text(p.staffId, 64)) return fail(403, 'waiter pin')
+        const w = await staffAuth(env, branchId, p, 'waiter')
+        waiter = { id: w.id, name: w.name }
+      }
+      const order = await setOrderStatus(env, branchId, text(p.id, 64), p.status, text(p.station, 20) || undefined, waiter)
       // the pager on the guest's wallet card: a notification even when the app is closed
       if (order.member && order.status === 'ready' && before?.status !== 'ready') c.exec.waitUntil(notifyReady(env, order.member, order.no))
       return ok({ order })
@@ -295,20 +333,49 @@ async function applyEvent(c: Ctx<Env>, branchId: string, type: string, p: Record
       return ok({ order: await releaseOrder(env, branchId, text(p.id, 64)) })
     }
     case 'order.cancelled': {
-      const order = await cancelOrder(env, branchId, text(p.id, 64))
+      /*
+        Money is protected here. An order nobody has paid for and the kitchen has not started can be
+        taken back at the till. Once it is paid, or being made, only a manager's PIN cancels it, and
+        either way the record says who did it (see store/audit.ts).
+      */
+      const row = await orderRow(env, text(p.id, 64))
+      if (!row || row.branch_id !== branchId) return fail(404, 'unknown order')
+      const sensitive = !row.cancelled && (!!row.paid || row.status !== 'received')
+      let by = { actor: `device:${deviceId}`, name: null as string | null, reason: text(p.reason, 200) }
+      if (sensitive) {
+        if (!text(p.staffId, 64) || !text(p.pin, 8)) return fail(403, 'manager pin', { paid: !!row.paid })
+        const m = await staffAuth(env, branchId, p, 'manager')
+        by = { ...by, actor: m.id, name: m.name }
+      }
+      const order = await cancelOrder(env, branchId, row.id, by)
       if (order.member) c.exec.waitUntil(passChanged(env, [order.member]).catch(e => console.error('pass', e)))
+      if (row.paid) taxInvoices()
       return ok({ order })
     }
     case 'order.paid': {
       const paid = await settleOrder(env, branchId, text(p.id, 64), p.pay)
       // the stamp that came with the payment reaches the guest's wallet card
       if (paid.member) c.exec.waitUntil(passChanged(env, [paid.member]).catch(e => console.error('pass', e)))
+      taxInvoices()
       return ok({ order: paid.order })
+    }
+
+    case 'shift.open': {
+      // whoever opens the drawer says who they are and how much cash is in it to start
+      const s = await staffAuth(env, branchId, p)
+      return ok({ shift: await openShift(env, branchId, { id: s.id, name: s.name }, Number(p.float ?? 0)) })
+    }
+    case 'shift.close': {
+      // only a manager counts the drawer and closes the shift
+      const m = await staffAuth(env, branchId, p, 'manager')
+      return ok({ shift: await closeShift(env, branchId, { id: m.id, name: m.name }, Number(p.counted), text(p.note, 200)) })
     }
 
     case 'folio.close': {
       // reception settles everything a room charged
-      return ok(await closeFolio(env, branchId, text(p.room, 16), p.pay))
+      const closed = await closeFolio(env, branchId, text(p.room, 16), p.pay)
+      taxInvoices()
+      return ok(closed)
     }
 
     case 'bill.split': {
@@ -321,7 +388,10 @@ async function applyEvent(c: Ctx<Env>, branchId: string, type: string, p: Record
       const table = text(p.table, 16)
       if (!(await first(env, 'SELECT 1 FROM branch_tables WHERE branch_id = ? AND id = ?', branchId, table))) fail(404, 'unknown table')
       const res = await payShare(env, branchId, table, text(p.share, 80) || 'all', p.pay)
+      // the whole check is paid: this visit is over, its links die, the table waits to be opened again
+      if (!(await unpaidAt(env, branchId, table))) await batch(env, closeTableStmts(env, branchId, table, 'paid'))
       if (res.stamped.length) c.exec.waitUntil(passChanged(env, res.stamped).catch(e => console.error('pass', e)))
+      taxInvoices()
       return ok({ bill: res.bill })
     }
 
@@ -331,6 +401,13 @@ async function applyEvent(c: Ctx<Env>, branchId: string, type: string, p: Record
       if (!(await first(env, 'SELECT 1 FROM branch_tables WHERE branch_id = ? AND id = ?', branchId, table))) fail(404, 'unknown table')
       await batch(env, [...closeTableStmts(env, branchId, table, 'waiter'), ...clearBillStmts(env, branchId, table), stmt(env, 'UPDATE occupancy SET since = NULL, empty_since = NULL WHERE branch_id = ? AND table_id = ?', branchId, table)])
       return ok()
+    }
+
+    case 'table.open': {
+      // new guests sit down: a new key, so a new link for them; every older link stays dead
+      const table = text(p.table, 16)
+      if (!(await first(env, 'SELECT 1 FROM branch_tables WHERE branch_id = ? AND id = ?', branchId, table))) fail(404, 'unknown table')
+      return ok({ table, key: await openTable(env, branchId, table) })
     }
 
     case 'table.call.clear': {
@@ -366,9 +443,11 @@ async function applyEvent(c: Ctx<Env>, branchId: string, type: string, p: Record
       return ok({ record: { id: open!.id, staffId: s.id, inTs: open!.in_ts, outTs: now } })
     }
 
-    case 'auth.check':
-      await staffAuth(env, branchId, p, 'manager')
-      return ok()
+    case 'auth.check': {
+      // a manager by default; the waiter's screen checks its waiter the same way
+      const s = await staffAuth(env, branchId, p, p.role === 'waiter' ? 'waiter' : 'manager')
+      return ok({ staff: { id: s.id, name: s.name, role: s.role } })
+    }
 
     case 'menu.soldout': {
       await staffAuth(env, branchId, p, 'manager')

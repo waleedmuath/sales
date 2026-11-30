@@ -52,6 +52,9 @@ export interface Brand {
   mode: Mode
   /** the page background takes a faint tint of the accent */
   tint: boolean
+  /** the offer line on the loyalty card and wallet pass, e.g. «كل عاشر مشروب علينا»; '' keeps the built-in line */
+  loyaltyAr: string
+  loyaltyEn: string
 }
 
 export const PATTERNS = ['none', 'mosaic', 'arabesque', 'stars', 'waves', 'dots', 'lattice'] as const
@@ -96,11 +99,13 @@ export const DEFAULT_BRAND: Brand = {
   corners: 'soft',
   font: 'system',
   mode: 'auto',
-  tint: false
+  tint: false,
+  loyaltyAr: '',
+  loyaltyEn: ''
 }
 
 const LINK_KEYS = Object.keys(DEFAULT_BRAND.links) as (keyof BrandLinks)[]
-const TEXT_KEYS = ['nameAr', 'nameEn', 'shortAr', 'shortEn', 'taglineAr', 'taglineEn', 'domain', 'wifiSsid', 'wifiPassword'] as const
+const TEXT_KEYS = ['nameAr', 'nameEn', 'shortAr', 'shortEn', 'taglineAr', 'taglineEn', 'domain', 'wifiSsid', 'wifiPassword', 'loyaltyAr', 'loyaltyEn'] as const
 
 /** An owner's edit, cleaned: texts trimmed and capped, links only http(s) or empty. Unknown fields dropped. */
 export function sanitizeBrand(input: unknown, base: Brand = DEFAULT_BRAND): Brand {
@@ -109,7 +114,7 @@ export function sanitizeBrand(input: unknown, base: Brand = DEFAULT_BRAND): Bran
   for (const k of TEXT_KEYS) {
     const v = src[k]
     if (typeof v === 'string') {
-      const s = v.trim().slice(0, k.startsWith('tagline') ? 120 : 60)
+      const s = v.trim().slice(0, k.startsWith('tagline') || k.startsWith('loyalty') ? 120 : 60)
       // names cannot be empty; the rest may be
       if (s || !k.startsWith('name')) out[k] = s
     }

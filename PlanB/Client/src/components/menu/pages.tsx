@@ -1,10 +1,9 @@
 import { getBrand } from '../../constants/cafe';
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { asset } from '../../utils/asset';
 import { COFFEE_ITEMS, TREAT_ITEMS } from './data';
 import { PagedWheel } from './wheel';
 import { allergyConflicts, unitPrice } from '@shared/menu/logic.ts';
-import { baseSize, coffeeName, euro, itemDesc, itemName, itemsOf, sizeScale, treatName, treatStart } from './model';
+import { baseSize, coffeeName, euro, itemDesc, itemName, itemsOf, sizeScale, treatName } from './model';
 import type { CartView } from './cart';
 import { View3D } from './view3d';
 import type { Kind, Size, Stage, View } from './model';
@@ -40,6 +39,7 @@ export const IconLayers = () => <Feather size={26}><polygon points="12 2 2 7 12 
 const IconCoffee = () => <Feather size={30}><path d="M18 8h1a4 4 0 0 1 0 8h-1" /><path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z" /><line x1="6" y1="1" x2="6" y2="4" /><line x1="10" y1="1" x2="10" y2="4" /><line x1="14" y1="1" x2="14" y2="4" /></Feather>;
 const IconZap = () => <Feather size={26}><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" /></Feather>;
 const IconChevrons = () => <Feather size={18}><polyline points="13 17 18 12 13 7" /><polyline points="6 17 11 12 6 7" /></Feather>;
+const IconStar = () => <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z" /></svg>;
 const IconPlus = () => <Feather size={32}><line x1="12" y1="5" x2="12" y2="19" /><line x1="5" y1="12" x2="19" y2="12" /></Feather>;
 const IconBagOutlined = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -96,7 +96,7 @@ export const IntroPage: React.FC<{ stage: Stage; onEnter: () => void }> = ({ sta
       <div className="cm-brand-in">
         <span className="cm-brand-script">{getBrand().shortEn}</span>
         <span className="cm-brand-word">{getBrand().nameEn.replace(getBrand().shortEn, '').trim()}</span>
-        <img className="cm-bean" src={asset('assets/images/bean.png')} alt="" draggable={false} />
+        <img className="cm-bean" src="/media/emblem.png" alt="" draggable={false} />
       </div>
     </div>
   </div>
@@ -145,7 +145,7 @@ export const HomePage: React.FC<{
               className={`cm-tab${tab === k ? ' on' : ''}`}
               onClick={() => onTab(k)}
             >
-              {k === 'coffee' ? (ar ? 'القهوة' : 'Coffee') : (ar ? 'الحلويات' : 'Sweets')}
+              {k === 'coffee' ? (ar ? 'المشروبات' : 'Drinks') : (ar ? 'الأكل والحلويات' : 'Food & sweets')}
             </button>
           ))}
         </div>
@@ -203,9 +203,11 @@ const WheelView: React.FC<{
         const visible = s > 0.02 && by > -20 && by - hc * s < Hs + 20;
         el.style.visibility = visible ? '' : 'hidden';
         if (!visible) return;
-        el.style.width = `${wc}px`;
-        el.style.height = `${hc}px`;
-        el.style.transform = `translate3d(${(W - wc) / 2}px, ${by - hc}px, 0) scale(${s})`;
+        // a photo of a whole plate fills its box: drawn smaller about the same centre
+        const k = 'k' in c ? (c as { k: number }).k : 1;
+        el.style.width = `${wc * k}px`;
+        el.style.height = `${hc * k}px`;
+        el.style.transform = `translate3d(${(W - wc * k) / 2}px, ${by - hc + (hc * (1 - k)) / 2}px, 0) scale(${s})`;
       });
     };
     const wheel = new PagedWheel({
@@ -274,7 +276,7 @@ const WheelView: React.FC<{
         <div className="cm-strip" style={{ transform: `translateX(${-100 * active}%)` }}>
           {items.map((c, i) => (
             <div key={c.id} className="cm-strip-cell">
-              <span className="cm-name" dir="auto" data-hero={`${kind}_${c.id}_name`}>{itemName(kind, i, ar)}</span>
+              <span className="cm-name" dir="auto" data-hero={`${kind}_${c.id}_name`} style={nameFit(itemName(kind, i, ar))}>{itemName(kind, i, ar)}</span>
             </div>
           ))}
         </div>
@@ -285,6 +287,12 @@ const WheelView: React.FC<{
   );
 };
 
+/** A long name gets a smaller font, so it stays on two lines above the cups instead of running into them. */
+const nameFit = (name: string): React.CSSProperties => {
+  const n = name.length;
+  return n > 22 ? { fontSize: 20 } : n > 15 ? { fontSize: 24 } : n > 11 ? { fontSize: 27 } : {};
+};
+
 /* the same items as a plain menu list: picture, name, a line of description, price */
 const ListView: React.FC<{ ar: boolean; kind: Kind; onOpen: (kind: Kind, index: number) => void }> = ({ ar, kind, onOpen }) => (
   <div className="cm-lv" dir={ar ? 'rtl' : 'ltr'} style={{ paddingTop: TABS_H }}>
@@ -292,7 +300,7 @@ const ListView: React.FC<{ ar: boolean; kind: Kind; onOpen: (kind: Kind, index: 
       {itemsOf(kind).map((it, i) => (
         <li key={it.id} className="cm-lv-item" style={{ '--k': i } as React.CSSProperties}>
           <button type="button" className="cm-lv-row" onClick={() => onOpen(kind, i)}>
-            <span className="cm-lv-thumb">
+            <span className={`cm-lv-thumb${'k' in it && (it as { k: number }).k < 1 ? ' tight' : ''}`}>
               <img data-hero={`${kind}_${it.id}`} data-w={it.w} data-h={it.h} src={it.image} alt="" draggable={false} />
             </span>
             <span className="cm-lv-text">
@@ -421,7 +429,7 @@ export const DetailsPage: React.FC<{
       </div>
 
       <div className="cm-d-cup" style={{ left: W * 0.38, top: Hs + 0.15 * H - 0.7 * H, width: W, height: 0.7 * H }}>
-        <div className="cm-d-scale" style={{ transform: `scale(${isCoffee ? sizeScale(index, size) : 1.36})` }}>
+        <div className="cm-d-scale" style={{ transform: `scale(${isCoffee ? sizeScale(index, size) : 1.36 * ('k' in it ? (it as { k: number }).k : 1)})` }}>
           <img data-hero={`${kind}_${it.id}`} data-w={it.w} data-h={it.h} src={it.image} alt="" draggable={false} />
         </div>
       </div>
@@ -435,11 +443,21 @@ export const TreatsPage: React.FC<{
   stage: Stage;
   ar: boolean;
   coffee: number;
+  /** the treat the wheel opens on: the one this branch's guests take with what is in the cart, when it knows */
+  start: number;
+  /** why that treat, in words, shown while it is the one in front */
+  hint: { index: number; text: string } | null;
   register: (wheel: PagedWheel | null) => void;
   onPick: (treat: number) => void;
   onSkip: () => void;
-}> = ({ stage, ar, coffee, register, onPick, onSkip }) => {
-  const [active, setActive] = useState(treatStart);
+  /** the owner's picks for this drink (places in TREAT_ITEMS, in order); null shows every treat */
+  only?: number[] | null;
+}> = ({ stage, ar, coffee, start, hint, register, onPick, onSkip, only = null }) => {
+  // the wheel turns over LIST; `pos` and `idx` translate between its places and TREAT_ITEMS
+  const LIST = useRef(only?.length ? only : TREAT_ITEMS.map((_, i) => i)).current;
+  const pos = (treat: number) => Math.max(0, LIST.indexOf(treat));
+  const first = useRef(Math.max(0, Math.min(only?.length ? pos(start) : start, LIST.length - 1))).current;
+  const [active, setActive] = useState(first);
   const hostRef = useRef<HTMLDivElement | null>(null);
   const cards = useRef<Array<HTMLDivElement | null>>([]);
   const stageRef = useRef(stage);
@@ -462,7 +480,8 @@ export const TreatsPage: React.FC<{
       const extent = 0.4 * Hs;
       const bh = Math.max(40, extent - 0.1 * H);
       const hc = 2 * bh;
-      TREAT_ITEMS.forEach((t, i) => {
+      LIST.forEach((ti, i) => {
+        const t = TREAT_ITEMS[ti];
         const el = cards.current[i];
         if (!el) return;
         const d = Math.abs(pos - i);
@@ -473,17 +492,19 @@ export const TreatsPage: React.FC<{
         const by = Hs - 2 * (Hs - (top + bh + ty));
         const bx = W * (1.5 - s);
         const wc = hc * (t.w / t.h);
+        // a photo of a whole plate fills its box; it is drawn smaller about the same centre
+        const fit = t.k;
         const visible = s > 0.02 && by > -20 && by - hc * s < Hs + 20;
         el.style.visibility = visible ? '' : 'hidden';
         if (!visible) return;
-        el.style.width = `${wc}px`;
-        el.style.height = `${hc}px`;
-        el.style.transform = `translate3d(${bx - wc / 2}px, ${by - hc}px, 0) scale(${s})`;
+        el.style.width = `${wc * fit}px`;
+        el.style.height = `${hc * fit}px`;
+        el.style.transform = `translate3d(${bx - (wc * fit) / 2}px, ${by - hc + (hc * (1 - fit)) / 2}px, 0) scale(${s})`;
       });
     };
     const wheel = new PagedWheel({
-      count: TREAT_ITEMS.length,
-      initial: treatStart(),
+      count: LIST.length,
+      initial: first,
       scale: 2,
       pageExtent: () => 0.4 * stageRef.current.Hs,
       onFrame: layout,
@@ -516,11 +537,12 @@ export const TreatsPage: React.FC<{
 
       <div className="cm-t-wheel" ref={hostRef}>
         <div className="cm-t-info" style={{ top: 0.4 * (Hs - colH) }}>
-          <Crossfade className="cm-t-price" value={euro(TREAT_ITEMS[active].price)} />
+          {hint && <div className={`cm-t-hint${LIST[active] === hint.index ? ' on' : ''}`} dir="auto" aria-hidden={LIST[active] !== hint.index}><IconStar />{hint.text}</div>}
+          <Crossfade className="cm-t-price" value={euro(TREAT_ITEMS[LIST[active]].price)} />
           <div className="cm-t-names">
             <div className="cm-strip" style={{ transform: `translateX(${-100 * active}%)` }}>
-              {TREAT_ITEMS.map((t, i) => (
-                <div key={t.id} className="cm-t-name" dir="auto">{treatName(i, ar)}</div>
+              {LIST.map(ti => (
+                <div key={TREAT_ITEMS[ti].id} className="cm-t-name" dir="auto">{treatName(ti, ar)}</div>
               ))}
             </div>
           </div>
@@ -530,20 +552,20 @@ export const TreatsPage: React.FC<{
           <img data-hero={`coffee_${c.id}`} data-w={c.w} data-h={c.h} src={c.image} alt="" draggable={false} />
         </div>
 
-        <Crossfade className="cm-t-cal" value={TREAT_ITEMS[active].calories} />
+        <Crossfade className="cm-t-cal" value={TREAT_ITEMS[LIST[active]].calories} />
 
-        {TREAT_ITEMS.map((t, i) => (
+        {LIST.map((ti, i) => { const t = TREAT_ITEMS[ti]; return (
           <div key={t.id} className="cm-treat" ref={el => { cards.current[i] = el; }}>
-            <img data-hero={`treat_${t.id}`} data-w={t.w} data-h={t.h} src={t.image} alt={treatName(i, ar)} draggable={false} />
+            <img data-hero={`treat_${t.id}`} data-w={t.w} data-h={t.h} src={t.image} alt={treatName(ti, ar)} draggable={false} />
           </div>
-        ))}
+        ); })}
 
         <button
           type="button"
           className="cm-fab"
           style={{ bottom: 0.25 * H }}
           aria-label={ar ? 'أضف الحلى' : 'Add this treat'}
-          onClick={() => onPick(active)}
+          onClick={() => onPick(LIST[active])}
         >
           <IconPlus />
         </button>
@@ -551,12 +573,15 @@ export const TreatsPage: React.FC<{
 
       <div className="cm-t-top" style={{ width: W * 0.55 }}>
         <h1 className="cm-title cm-title-end" dir="auto" data-hero={`coffee_${c.id}_name`}>{coffeeName(coffee, ar)}</h1>
-        <p className="cm-t-ask" dir="auto">{ar ? 'هل تحب تضيف شيئاً حلواً؟' : 'Would you like to add some sweet treats?'}</p>
+        <p className="cm-t-ask" dir="auto">{only?.length ? (ar ? 'ماذا تضيف معها؟' : 'Something with it?') : (ar ? 'هل تحب تضيف شيئاً حلواً؟' : 'Would you like to add some sweet treats?')}</p>
         <button type="button" className="cm-btn cm-skip" onClick={onSkip}>{ar ? 'لا، شكراً!' : 'No, thanks!'}</button>
       </div>
     </div>
   );
 };
+
+/** An offer as the checkout shows it. */
+export interface OfferView { key: string; name: string; image: string; price: number; why: string }
 
 /* ---------- 5. Checkout: my order over the last cup and treat (CheckoutWidget), with every line of the cart ---------- */
 export const CheckoutPage: React.FC<{
@@ -576,14 +601,19 @@ export const CheckoutPage: React.FC<{
   /** a completed loyalty card pays for the cheapest drink; absent when the guest has none waiting */
   reward: boolean;
   onReward?: (v: boolean) => void;
+  /** "goes well with your order": a few things to add with one tap, and why each is there */
+  offers: OfferView[];
+  onOffer: (index: number) => void;
   onCheckout: () => void;
-}> = ({ stage, ar, coffee, treat, lines, total, tax, table, takeaway, onTakeaway, onQty, busy, reward, onReward, onCheckout }) => {
+}> = ({ stage, ar, coffee, treat, lines, total, tax, table, takeaway, onTakeaway, onQty, busy, reward, onReward, offers, onOffer, onCheckout }) => {
   const c = coffee !== null ? COFFEE_ITEMS[coffee] ?? null : null;
   const t = treat !== null ? TREAT_ITEMS[treat] ?? null : null;
   const { W, Hs } = stage;
   const centre = c || t;
-  const main = centre ? fitNatural(centre.w, centre.h, W, Hs) : { w: 0, h: 0 };
-  const tw = W * 0.8;
+  const fit0 = centre ? fitNatural(centre.w, centre.h, W, Hs) : { w: 0, h: 0 };
+  const kk = c ? 1 : (t?.k ?? 1);
+  const main = { w: fit0.w * kk, h: fit0.h * kk };
+  const tw = W * 0.8 * (t?.k ?? 1);
   const th = t ? tw * (t.h / t.w) : 0;
 
   return (
@@ -600,7 +630,7 @@ export const CheckoutPage: React.FC<{
           src={centre.image}
           alt=""
           draggable={false}
-          style={{ width: main.w, height: main.h, left: (W - main.w) / 2, top: (Hs - main.h) / 2 }}
+          style={{ width: main.w, height: main.h, left: (W - main.w) / 2, top: (Hs - main.h) / 2, ...(kk < 1 ? { opacity: 0.22 } : {}) }}
         />
       )}
       {c && t && (
@@ -638,6 +668,23 @@ export const CheckoutPage: React.FC<{
         </div>
         {tax > 0 && <div className="cm-c-row cm-c-tax"><span>{ar ? 'الضريبة' : 'Tax'}</span><b>{euro(tax)}</b></div>}
         <div className="cm-grow" />
+        {lines.length > 0 && offers.length > 0 && (
+          <section className="cm-sug" dir={ar ? 'rtl' : 'ltr'} aria-label={ar ? 'بيمشي مع طلبك' : 'Goes well with your order'}>
+            <h2 className="cm-sug-h">{ar ? 'بيمشي مع طلبك' : 'Goes well with your order'}</h2>
+            <div className="cm-sug-row">
+              {offers.map((o, i) => (
+                <button key={o.key} type="button" className="cm-sug-card" onClick={() => onOffer(i)} aria-label={`${ar ? 'أضف' : 'Add'} ${o.name}, ${euro(o.price)}`}>
+                  <img src={o.image} alt="" draggable={false} />
+                  <span className="cm-sug-text">
+                    <b dir="auto">{o.name}</b>
+                    <small dir="auto">{o.why || euro(o.price)}</small>
+                  </span>
+                  <span className="cm-sug-add">{o.why ? <em>{euro(o.price)}</em> : null}<i aria-hidden="true">+</i></span>
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
         {table && (
           <div className="cm-chips cm-where" role="group">
             <button type="button" className={`cm-chip${!takeaway ? ' on' : ''}`} aria-pressed={!takeaway} onClick={() => onTakeaway(false)}>{ar ? `على طاولتي ${table}` : `At my table ${table}`}</button>

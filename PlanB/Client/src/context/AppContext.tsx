@@ -59,7 +59,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   // 1. Initial Preferences
   const [prefs, setPrefsState] = useState<UserPrefs>(() => {
     const saved = storage.get<Partial<UserPrefs>>(PREF_KEY, {});
-    let lang: Language = saved.lang || 'en';
+    // Arabic first, as the venue is; ?lang=en or the guest's own choice (kept on the phone) switches it
+    let lang: Language = saved.lang || 'ar';
     if (!saved.lang && typeof window !== 'undefined') {
       try {
         const q = (new URLSearchParams(window.location.search).get('lang') || '').toLowerCase();

@@ -2,8 +2,10 @@
 export interface Customer {
   /** the member code on the loyalty card, its barcode and the wallet pass */
   id: string
-  /** E.164, e.g. +962791234567 */
+  /** E.164, e.g. +962791234567; empty for a quick guest */
   phone: string
+  /** ordered without a phone number: no loyalty card, and every order waits for the cashier */
+  quick?: boolean
   name: string
   /** YYYY-MM-DD */
   birthday?: string

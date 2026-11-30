@@ -95,7 +95,7 @@ test('only a listed owner can get an owner code, and an owner session reaches Ad
 const prod = { ENVIRONMENT: 'production', SMS_PROVIDER: 'twilio', DEV_OTP: undefined } as const
 
 test('the fixed test code signs in only when ENVIRONMENT is exactly "development"', async () => {
-  const dev = await createApp({ DEV_OTP: '123456' })
+  const dev = await createApp({ ENVIRONMENT: 'development', SMS_PROVIDER: 'console', DEV_OTP: '123456' })
   assert.ok((await dev.call('POST', '/api/auth/verify', { body: { phone: GUEST, code: '123456' } })).body.token)
 
   // production, a misspelt value and a missing value all refuse it, as if development mode were never asked for

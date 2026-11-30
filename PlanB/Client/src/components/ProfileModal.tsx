@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useApp } from '../hooks/useApp';
 import { code128Svg } from '@shared/loyalty/code128.ts';
-import { THEMES, ALLERGENS, DIETS, MILKS, SWEETS } from '../constants/cafe';
+import { getBrand, THEMES, ALLERGENS, DIETS, MILKS, SWEETS } from '../constants/cafe';
 import { sfx } from '../utils/sfx';
 import { buzz, pad2, countWord, joinList } from '../utils/helpers';
 import { itemLabel, money } from './menu/model';
@@ -28,12 +28,12 @@ export const ProfileModal: React.FC = () => {
     pagerStatus,
     activeOrder,
     server,
-    markOrderCollected,
     showToast,
     activeSheet
   } = useApp();
 
   const [cardFlipped, setCardFlipped] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [openOrderIdx, setOpenOrderIdx] = useState<number | null>(null);
   const [scrolled, setScrolled] = useState(false);
   const [wasOpen, setWasOpen] = useState(false);
@@ -79,6 +79,7 @@ export const ProfileModal: React.FC = () => {
   const sheetOnTop = activeSheet !== null && activeSheet !== 'menu';
 
   const card = server.card;
+  const quick = !!server.customer?.quick;
   const stamps = card?.stamps ?? 0;
   const goal = card?.goal ?? 10;
   const member = card?.member ?? '';
@@ -187,10 +188,11 @@ export const ProfileModal: React.FC = () => {
             {userInitials}
           </span>
           <h2 className="pf-name">{displayName}</h2>
-          <p className="pf-meta">{t('memberMeta', { m: member, s: since })}</p>
+          {!quick && <p className="pf-meta">{t('memberMeta', { m: member, s: since })}</p>}
         </div>
 
-        {/* Loyalty Section */}
+        {/* Loyalty Section: a guest who ordered without a number has no card */}
+        {!quick && <>
         <h3 className="sec-h">{t('loyalty')}</h3>
         <div
           className={`lc ${cardFlipped ? 'flipped' : ''}`}
@@ -242,7 +244,7 @@ export const ProfileModal: React.FC = () => {
               </div>
               <div className="lc-bottom">
                 <span>{t('memberNo', { m: member })}</span>
-                <span>{t('everyNth', { g: goal })}</span>
+                <span>{(prefs.lang === 'ar' ? getBrand().loyaltyAr : getBrand().loyaltyEn) || t('everyNth', { g: goal })}</span>
               </div>
             </div>
 
@@ -302,6 +304,7 @@ export const ProfileModal: React.FC = () => {
             <span>{cardFlipped ? t('showStamps') : t('showCode')}</span>
           </button>
         </div>
+        </>}
 
         {/* Pager Section */}
         <h3 className="sec-h">{t('pager')}</h3>
@@ -383,20 +386,6 @@ export const ProfileModal: React.FC = () => {
               {activeOrder && pagerStatus === 'received' && !activeOrder.paid && (
                 <button className="btn btn-plain" type="button" id="pgCancel" onClick={() => { void server.cancelOrder(activeOrder.id).then(() => showToast(t('orderCancelled')), () => showToast(t('errGeneric'))); }}>
                   <span>{t('cancelOrder')}</span>
-                </button>
-              )}
-              {pagerStatus === 'ready' && (
-                <button
-                  className="btn"
-                  type="button"
-                  id="pgDone"
-                  onClick={() => {
-                    markOrderCollected();
-                    showToast(t('enjoy'));
-                  }}
-                >
-                  <Icon name="i-check" />
-                  <span>{t('collected')}</span>
                 </button>
               )}
             </div>
@@ -586,6 +575,12 @@ export const ProfileModal: React.FC = () => {
 
         <div className="stack mt">
           <button className="btn btn-plain" type="button" onClick={() => { void server.signOut(); closeProfileModal(); showToast(t('signedOut')); }}>{t('signOut')}</button>
+          {confirmDelete
+            ? <>
+                <p className="sec-f" role="alert">{t('deleteConfirm')}</p>
+                <button className="btn btn-plain danger" type="button" onClick={() => { void server.deleteAccount().then(() => { closeProfileModal(); showToast(t('accountDeleted')); }).catch(() => showToast(t('errOffline'))); }}>{t('deleteYes')}</button>
+              </>
+            : <button className="btn btn-plain" type="button" onClick={() => setConfirmDelete(true)}>{t('deleteAccount')}</button>}
         </div>
         <p className="sample">{t('phoneOnFile', { p: profile.phone })}</p>
       </div>
