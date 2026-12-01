@@ -4,6 +4,7 @@ import { ApiError } from '../services/api';
 import { buzz } from '../utils/helpers';
 import { presenceKey } from '../utils/presence';
 import { Icon } from './Icon';
+import { getBrand } from '../constants/cafe';
 
 type Ask = 'waiter' | 'bill' | 'water' | 'cutlery';
 const ASKS: Ask[] = ['waiter', 'bill', 'water', 'cutlery'];
@@ -79,7 +80,7 @@ export const ServicesList: React.FC = () => {
           <Icon name="i-chev" className="ico chev" />
         </button>
 
-        <button
+        {getBrand().wifi !== false && <button
           className="cell card reveal"
           type="button"
           style={{ '--i': 4 } as React.CSSProperties}
@@ -93,7 +94,7 @@ export const ServicesList: React.FC = () => {
             <span className="cell-sub">{branch?.wifi?.ssid || t('wifiSub')}</span>
           </span>
           <Icon name="i-chev" className="ico chev" />
-        </button>
+        </button>}
 
         <button
           className="cell card reveal"

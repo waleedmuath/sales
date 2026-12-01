@@ -73,8 +73,9 @@ export function Settings() {
             <label className="field wide"><span>{t('vbTagAr')}</span><input className="input" maxLength={120} value={b.taglineAr} onChange={e => setB('taglineAr', e.target.value)} /></label>
             <label className="field wide"><span>{t('vbTagEn')}</span><input className="input" dir="ltr" maxLength={120} value={b.taglineEn} onChange={e => setB('taglineEn', e.target.value)} /></label>
             <label className="field"><span>{t('vbDomain')}</span><input className="input" dir="ltr" maxLength={60} value={b.domain} onChange={e => setB('domain', e.target.value)} /></label>
-            <label className="field"><span>{t('vbWifiSsid')}</span><input className="input" dir="ltr" maxLength={60} value={b.wifiSsid} onChange={e => setB('wifiSsid', e.target.value)} /></label>
-            <label className="field"><span>{t('vbWifiPass')}</span><input className="input" dir="ltr" maxLength={60} value={b.wifiPassword} onChange={e => setB('wifiPassword', e.target.value)} /></label>
+            <label className="check wide"><input type="checkbox" checked={b.wifi} onChange={e => setB('wifi', e.target.checked)} />{t('vbHasWifi')}</label>
+            {b.wifi && <label className="field"><span>{t('vbWifiSsid')}</span><input className="input" dir="ltr" maxLength={60} value={b.wifiSsid} onChange={e => setB('wifiSsid', e.target.value)} /></label>}
+            {b.wifi && <label className="field"><span>{t('vbWifiPass')}</span><input className="input" dir="ltr" maxLength={60} value={b.wifiPassword} onChange={e => setB('wifiPassword', e.target.value)} /></label>}
             <label className="field wide"><span>{t('vbLoyAr')}</span><input className="input" maxLength={120} value={b.loyaltyAr} placeholder="المشروب رقم 10 مجاناً" onChange={e => setB('loyaltyAr', e.target.value)} /></label>
             <label className="field wide"><span>{t('vbLoyEn')}</span><input className="input" dir="ltr" maxLength={120} value={b.loyaltyEn} placeholder="Every 10th drink free" onChange={e => setB('loyaltyEn', e.target.value)} /></label>
           </div>

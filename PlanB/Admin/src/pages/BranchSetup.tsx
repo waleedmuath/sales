@@ -15,7 +15,7 @@ const ROLE_NAMES: Record<Role, [string, string]> = { manager: ['مشرف', 'Mana
  * devices paired with it.
  */
 export function BranchSetup({ id }: { id: string }) {
-  const { t, lang, branchList, reloadBranches, toast, now, services } = useStore()
+  const { t, lang, branchList, reloadBranches, toast, now, services, settings } = useStore()
   const b = branchList.find(x => x.id === id)
   const i = lang === 'ar' ? 0 : 1
   const [form, setForm] = useState({ ar: '', en: '', address: '', phone: '', lat: '', lng: '', wifiSsid: '', wifiPassword: '' })
@@ -92,8 +92,8 @@ export function BranchSetup({ id }: { id: string }) {
             {f('phone', t('brPhone'), { dir: 'ltr' })}
             {f('lat', t('brLat'), { dir: 'ltr', type: 'number' })}
             {f('lng', t('brLng'), { dir: 'ltr', type: 'number' })}
-            {f('wifiSsid', t('brWifi'), { dir: 'ltr' })}
-            {f('wifiPassword', t('brWifiPass'), { dir: 'ltr' })}
+            {settings.brand.wifi !== false && f('wifiSsid', t('brWifi'), { dir: 'ltr' })}
+            {settings.brand.wifi !== false && f('wifiPassword', t('brWifiPass'), { dir: 'ltr' })}
           </div>
           <p className="mute small">{t('brLocHint')}</p>
           <button className="btn primary" type="button" onClick={() => { void saveDetails() }}>{t('save')}</button>

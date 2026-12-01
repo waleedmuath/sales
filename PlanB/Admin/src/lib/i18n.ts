@@ -803,6 +803,7 @@ export const D = {
   vbLoyEn: ['عبارة بطاقة الولاء (إنجليزي)', 'Loyalty card line (English)'],
   vbDomain: ['اسم الموقع تحت الشعار', 'Domain under the emblem'],
   vbWifiSsid: ['اسم شبكة الضيوف الافتراضي', 'Default guest Wi-Fi name'],
+  vbHasWifi: ['عندنا واي فاي للزبائن', 'We have guest Wi-Fi'],
   vbWifiPass: ['كلمة سر الواي فاي الافتراضية', 'Default Wi-Fi password'],
   vbLinks: ['الروابط (اتركها فارغة لإخفائها)', 'Links (leave empty to hide)'],
   cliqAlias: ['اسم CliQ الخاص بالمطعم (اختياري)', 'The venue’s CliQ alias (optional)'],

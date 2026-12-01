@@ -26,6 +26,8 @@ export interface Brand {
   /** shown under the emblem; empty hides it */
   domain: string
   links: BrandLinks
+  /** false when the venue has no guest Wi-Fi: the guest's page shows no Wi-Fi card and Admin hides its fields */
+  wifi: boolean
   wifiSsid: string
   wifiPassword: string
   /** 'hotel': tables are rooms, guests may charge to the room, and Staff has a reception screen */
@@ -88,6 +90,7 @@ export const DEFAULT_BRAND: Brand = {
   },
   wifiSsid: 'Marouf Coffee - Guest',
   wifiPassword: 'marouf@free',
+  wifi: true,
   kind: 'cafe',
   accent: '',
   logo: '',
@@ -135,6 +138,7 @@ export function sanitizeBrand(input: unknown, base: Brand = DEFAULT_BRAND): Bran
   out.font = oneOf(FONTS, src.font) ?? out.font
   out.mode = oneOf(MODES, src.mode) ?? out.mode
   if (typeof src.tint === 'boolean') out.tint = src.tint
+  if (typeof src.wifi === 'boolean') out.wifi = src.wifi
   const links = (src.links && typeof src.links === 'object' ? src.links : {}) as Record<string, unknown>
   for (const k of LINK_KEYS) {
     const v = links[k]
