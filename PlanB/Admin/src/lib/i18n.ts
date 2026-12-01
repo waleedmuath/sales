@@ -388,10 +388,10 @@ export const D = {
   brCodeCamera: ['رمز كاميرا: افتح /vision/ على جهاز الكاميرا وأدخله خلال 15 دقيقة', 'Camera code: open /vision/ on the camera\'s device and type it within 15 minutes'],
 
   calories: ['الطاقة', 'Energy'],
-  goesWith: ['ما يُعرض معه', 'Goes well with'],
+  goesWith: ['يُعرض معه', 'Offer with it'],
   moveUp: ['حرّك القسم للأعلى', 'Move the section up'],
   moveDown: ['حرّك القسم للأسفل', 'Move the section down'],
-  goesWithHint: ['اختر الأصناف التي تُعرض على الضيف عندما يطلب هذا الصنف، بالترتيب الذي تريده. مثلاً القهوة مع الحلويات، والبيتزا مع السلطة.', 'Pick what the guest is offered with this item, in your order. A coffee with a dessert, a pizza with a salad.'],
+  goesWithHint: ['الأقسام التي تُقترح على الضيف في السلة لما يطلب من هذا القسم. مثلاً القهوة مع الحلويات، والأكل مع العصائر.', 'The sections suggested in the cart when a guest orders from this one. Coffee with sweets, food with juices.'],
   goesWithNow: ['يُعرض معه الآن', 'Offered with it'],
 
   canRemove: ['يمكن إزالته', 'Can be left out'],

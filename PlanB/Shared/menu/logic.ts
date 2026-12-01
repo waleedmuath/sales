@@ -212,10 +212,17 @@ export function parseMenu(raw: unknown, ingredients: ReadonlySet<string>): MenuD
       items.push(parsed)
     }
     const station = stations.find(s => s.id === x.station)?.id ?? stations[0].id
-    categories.push({ id, ar: text(x.ar, 40) || text(x.en, 40) || id, en: text(x.en, 40) || text(x.ar, 40) || id, kind: x.kind === 'food' ? 'food' : 'drink', station, items })
+    const pairs = [...new Set((Array.isArray(x.goesWith) ? x.goesWith : []).map(g => text(g, 40)).filter(g => ID.test(g) && g !== id))].slice(0, 8)
+    categories.push({ id, ar: text(x.ar, 40) || text(x.en, 40) || id, en: text(x.en, 40) || text(x.ar, 40) || id, kind: x.kind === 'food' ? 'food' : 'drink', station, items, ...(pairs.length ? { goesWith: pairs } : {}) })
   }
   if (seen.size < 1) return null
-  // a pairing may only name an item that is on the menu
+  // a pairing may only name a section, or an item, that is on the menu
+  for (const c of categories) {
+    if (!c.goesWith) continue
+    const ok = c.goesWith.filter(g => categories.some(k => k.id === g))
+    if (ok.length) c.goesWith = ok
+    else delete c.goesWith
+  }
   for (const c of categories) for (const it of c.items) {
     if (!it.goesWith) continue
     const ok = it.goesWith.filter(g => seen.has(g))

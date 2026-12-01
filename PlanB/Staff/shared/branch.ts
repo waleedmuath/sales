@@ -1,5 +1,9 @@
 import { applyTheme } from '@shared/brand/theme.ts'
 import { DEFAULT_BRAND, type Brand } from '@shared/brand/types.ts'
+import { bootBrand } from '@shared/brand/boot.ts'
+
+// the venue's own look from the first frame when its build carries it
+if (typeof document !== 'undefined' && bootBrand() !== DEFAULT_BRAND) applyTheme(bootBrand(), document, false)
 import { COUNTER } from '@shared/ids.ts'
 import { tableStates as statesOf, type BranchTable, type Call } from '@shared/tables/types.ts'
 import type { SystemOrder } from '@shared/orders/types.ts'

@@ -54,12 +54,6 @@
        "removable": true,
        "extra": 0.5
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     },
     {
@@ -103,12 +97,6 @@
        "ing": "milk",
        "qty": 200
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     },
     {
@@ -159,12 +147,6 @@
        "removable": false,
        "extra": 0.75
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     },
     {
@@ -214,12 +196,6 @@
        "removable": true,
        "extra": 0.5
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     },
     {
@@ -248,12 +224,6 @@
        "ing": "beans",
        "qty": 20
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     },
     {
@@ -284,14 +254,11 @@
        "ing": "milk",
        "qty": 180
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     }
+   ],
+   "goesWith": [
+    "sweets"
    ]
   },
   {
@@ -335,12 +302,6 @@
        "ing": "beans",
        "qty": 18
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     },
     {
@@ -377,12 +338,6 @@
        "ing": "beans",
        "qty": 18
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     },
     {
@@ -418,12 +373,6 @@
        "ing": "milk",
        "qty": 60
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     },
     {
@@ -459,12 +408,6 @@
        "ing": "milk",
        "qty": 150
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     },
     {
@@ -508,12 +451,6 @@
        "ing": "milk",
        "qty": 180
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     },
     {
@@ -557,12 +494,6 @@
        "ing": "milk",
        "qty": 220
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     },
     {
@@ -612,12 +543,6 @@
        "removable": true,
        "extra": 0.5
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     },
     {
@@ -666,12 +591,6 @@
        "qty": 30,
        "removable": false
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     },
     {
@@ -708,14 +627,11 @@
        "ing": "beans",
        "qty": 10
       }
-     ],
-     "goesWith": [
-      "cheesecake",
-      "brownie",
-      "cookie",
-      "donut"
      ]
     }
+   ],
+   "goesWith": [
+    "sweets"
    ]
   },
   {
@@ -763,11 +679,6 @@
        "ing": "cup",
        "qty": 1
       }
-     ],
-     "goesWith": [
-      "brownie",
-      "cheesecake",
-      "cookie"
      ]
     },
     {
@@ -811,11 +722,6 @@
        "ing": "milk",
        "qty": 200
       }
-     ],
-     "goesWith": [
-      "brownie",
-      "cheesecake",
-      "cookie"
      ]
     },
     {
@@ -863,11 +769,6 @@
        "ing": "condensed",
        "qty": 30
       }
-     ],
-     "goesWith": [
-      "brownie",
-      "cheesecake",
-      "cookie"
      ]
     },
     {
@@ -922,11 +823,6 @@
        "qty": 30,
        "removable": true
       }
-     ],
-     "goesWith": [
-      "brownie",
-      "cheesecake",
-      "cookie"
      ]
     },
     {
@@ -976,11 +872,6 @@
        "removable": true,
        "extra": 0.5
       }
-     ],
-     "goesWith": [
-      "brownie",
-      "cheesecake",
-      "cookie"
      ]
     },
     {
@@ -1030,11 +921,6 @@
        "removable": true,
        "extra": 0.5
       }
-     ],
-     "goesWith": [
-      "brownie",
-      "cheesecake",
-      "cookie"
      ]
     },
     {
@@ -1065,11 +951,6 @@
        "scale": 1.5,
        "factor": 1
       }
-     ],
-     "goesWith": [
-      "brownie",
-      "cheesecake",
-      "cookie"
      ]
     },
     {
@@ -1100,11 +981,6 @@
        "scale": 1.5,
        "factor": 1
       }
-     ],
-     "goesWith": [
-      "brownie",
-      "cheesecake",
-      "cookie"
      ]
     },
     {
@@ -1148,13 +1024,11 @@
        "qty": 30,
        "removable": true
       }
-     ],
-     "goesWith": [
-      "brownie",
-      "cheesecake",
-      "cookie"
      ]
     }
+   ],
+   "goesWith": [
+    "sweets"
    ]
   },
   {
@@ -1195,12 +1069,6 @@
        "removable": true,
        "extra": 1
       }
-     ],
-     "goesWith": [
-      "halloumi_salad",
-      "fries",
-      "mojito",
-      "iced_tea"
      ]
     },
     {
@@ -1231,11 +1099,6 @@
        "qty": 150,
        "removable": true
       }
-     ],
-     "goesWith": [
-      "halloumi_salad",
-      "iced_tea",
-      "mojito"
      ]
     },
     {
@@ -1262,10 +1125,6 @@
        "ing": "pesto",
        "qty": 60
       }
-     ],
-     "goesWith": [
-      "halloumi_salad",
-      "iced_tea"
      ]
     },
     {
@@ -1292,11 +1151,6 @@
        "removable": true,
        "extra": 1
       }
-     ],
-     "goesWith": [
-      "pepperoni_pizza",
-      "pesto_pasta",
-      "mojito"
      ]
     },
     {
@@ -1315,12 +1169,11 @@
        "ing": "fries",
        "qty": 200
       }
-     ],
-     "goesWith": [
-      "chicken_sandwich",
-      "pepperoni_pizza"
      ]
     }
+   ],
+   "goesWith": [
+    "cold"
    ]
   },
   {
@@ -1350,11 +1203,6 @@
        "ing": "cheesecake",
        "qty": 1
       }
-     ],
-     "goesWith": [
-      "americano",
-      "latte",
-      "v60"
      ]
     },
     {
@@ -1371,12 +1219,7 @@
      "w": 620,
      "h": 634,
      "dAr": "براونيز غنية بالشوكولاتة.",
-     "dEn": "Rich chocolate brownie.",
-     "goesWith": [
-      "latte",
-      "cappuccino",
-      "espresso"
-     ]
+     "dEn": "Rich chocolate brownie."
     },
     {
      "id": "cookie",
@@ -1392,11 +1235,7 @@
      "w": 620,
      "h": 634,
      "dAr": "كوكيز طرية بقطع الشوكولاتة.",
-     "dEn": "Soft cookie with chocolate chunks.",
-     "goesWith": [
-      "latte",
-      "milkshake"
-     ]
+     "dEn": "Soft cookie with chocolate chunks."
     },
     {
      "id": "donut",
@@ -1412,11 +1251,7 @@
      "w": 620,
      "h": 634,
      "dAr": "دونات محشية ومغطاة.",
-     "dEn": "Filled, glazed donut.",
-     "goesWith": [
-      "americano",
-      "latte"
-     ]
+     "dEn": "Filled, glazed donut."
     }
    ]
   }

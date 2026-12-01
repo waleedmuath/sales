@@ -82,6 +82,8 @@ export interface MenuCategory extends Named {
   /** the kitchen station that prepares this category */
   station: string
   items: MenuItem[]
+  /** the owner's pairing: the sections offered to a guest who orders from this one (coffee → sweets, food → juices) */
+  goesWith?: string[]
 }
 
 export interface Station extends Named { id: string }

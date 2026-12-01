@@ -132,6 +132,35 @@ if (fresh || reseed) {
   console.log('added')
 }
 
+// 5a. pairings by section (coffee → sweets, food → cold drinks) into the menu already there, keeping the owner's edits:
+// a section the owner has not paired yet gets Almarsam's pairing, and the old item-by-item pairings are dropped
+if (!fresh && !reseed) {
+  step('Menu pairings by section')
+  const PAIRS = { signature: ['sweets'], hot: ['sweets'], cold: ['sweets'], food: ['cold'] }
+  const cur = run(`${W} d1 execute ${DB} --remote -c ${CONFIG} --json --command "SELECT data, rev FROM menu WHERE id = 1"`)
+  let row = null
+  try { const j = JSON.parse(cur.out.slice(cur.out.indexOf('['))); row = j[0]?.results?.[0] ?? null } catch { /* read below */ }
+  if (!cur.ok || !row) console.log('could not read the menu; pairings left as they are')
+  else {
+    const menu = JSON.parse(row.data)
+    const ids = new Set(menu.categories.map(c => c.id))
+    let changed = false
+    for (const c of menu.categories) {
+      for (const it of c.items) if (it.goesWith) { delete it.goesWith; changed = true }
+      const want = (PAIRS[c.id] ?? []).filter(g => ids.has(g))
+      if (!c.goesWith && want.length) { c.goesWith = want; changed = true }
+    }
+    if (!changed) console.log('already set')
+    else {
+      const file = join(backend, 'dev', 'almarsam-pairs.sql')
+      writeFileSync(file, `UPDATE menu SET data = '${JSON.stringify(menu).replace(/'/g, "''")}', rev = ${Date.now()} WHERE id = 1;\n`)
+      const put = run(`${W} d1 execute ${DB} --remote -c ${CONFIG} --file "${file}"`)
+      if (!put.ok) stop(`Could not save the pairings:\n${put.out}`)
+      console.log('saved')
+    }
+  }
+}
+
 // 5b. Almarsam's logo and cover picture, in the storage the brand points at
 step('Logo and cover picture')
 for (const [f, type] of [['almarsam-emblem.png', 'image/png'], ['almarsam-hero.jpg', 'image/jpeg']]) {
@@ -143,6 +172,8 @@ console.log('uploaded')
 // 6. the apps
 step('Building the apps (a minute or two)')
 process.env.VITE_DEMO = '1' // the test build: screens start signed in with the test accounts
+// Almarsam's own colours from the first frame, before the brand arrives from the server
+process.env.VITE_BOOT_BRAND = readFileSync(join(backend, 'dev', 'almarsam-brand.json'), 'utf8')
 // start from an empty folder, so files of an earlier build (a test build among them) are never published
 rmSync(join(backend, 'dist', 'public'), { recursive: true, force: true })
 if (!run('npm run build', { show: true, cwd: root }).ok) stop('The build failed (see above).')

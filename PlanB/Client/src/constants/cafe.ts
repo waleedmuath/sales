@@ -3,6 +3,9 @@ import type { Allergen } from '../types';
 
 import { DEFAULT_BRAND, sanitizeBrand, type Brand } from '@shared/brand/types.ts';
 import { applyTheme } from '@shared/brand/theme.ts';
+import { bootBrand } from '@shared/brand/boot.ts';
+
+const BOOT = bootBrand();
 
 /*
   Who the venue is (names, tagline, links, Wi-Fi default) comes from the Backend with the branch,
@@ -14,12 +17,12 @@ const BRAND_KEY = 'salas.brand.v1';
 
 // the look the guest saw last time is painted at once, so the page does not flash the demo look first
 function cached(): Brand {
-  if (PREVIEW) return DEFAULT_BRAND;
+  if (PREVIEW) return BOOT;
   try {
     const raw = localStorage.getItem(BRAND_KEY);
     if (raw) return sanitizeBrand(JSON.parse(raw), DEFAULT_BRAND);
   } catch { /* private mode, or an old shape */ }
-  return DEFAULT_BRAND;
+  return BOOT;
 }
 
 let brand: Brand = cached();

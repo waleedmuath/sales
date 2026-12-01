@@ -1,5 +1,6 @@
 import { DEFAULT_BRAND } from '@shared/brand/types.ts'
 import { applyTheme } from '@shared/brand/theme.ts'
+import { bootBrand } from '@shared/brand/boot.ts'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { D, type K } from '../lib/i18n'
 import { fmtMoney } from '../lib/format'
@@ -13,7 +14,7 @@ import { EMPTY, fromHistory, type History } from './state'
 const UI_KEY = 'marouf.admin.ui.v1'
 const SCOPE_KEY = 'planb.admin.scope.v1'
 
-const DEFAULT_SETTINGS: Settings = { currency: 'JD', taxRate: 0, tz: 'Asia/Amman', openHour: 7, closeHour: 24, idleOrders: 5, presenceRadius: 150, tableSessionMinutes: 180, nearbyAr: '', nearbyEn: '', brand: DEFAULT_BRAND }
+const DEFAULT_SETTINGS: Settings = { currency: 'JD', taxRate: 0, tz: 'Asia/Amman', openHour: 7, closeHour: 24, idleOrders: 5, presenceRadius: 150, tableSessionMinutes: 180, nearbyAr: '', nearbyEn: '', brand: bootBrand() }
 
 function load<T>(key: string, fallback: T): T {
   try {

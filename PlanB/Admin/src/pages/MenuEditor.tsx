@@ -147,6 +147,20 @@ export function MenuEditor() {
                   <select className="select" value={c.station} onChange={e => editCat(c.id, x => { x.station = e.target.value })}>{menu.stations.map(s => <option key={s.id} value={s.id}>{L(s)}</option>)}</select>
                 </label>
               </div>
+              {/* what the guest is offered in the cart when they order from this section */}
+              {menu.categories.length > 1 && <div className="goes-with">
+                <span><b>{t('goesWith')}</b> <span className="mute small">{t('goesWithHint')}</span></span>
+                <div className="chips">
+                  {menu.categories.filter(x => x.id !== c.id).map(x => {
+                    const on = !!c.goesWith?.includes(x.id)
+                    return <button key={x.id} type="button" aria-pressed={on} onClick={() => editCat(c.id, k => {
+                      const list = (k.goesWith ?? []).filter(g => g !== x.id)
+                      if (!on) list.push(x.id)
+                      if (list.length) k.goesWith = list; else delete k.goesWith
+                    })}>{L(x) || x.id}</button>
+                  })}
+                </div>
+              </div>}
               <ul className="menu-items">
                 {c.items.map(it => (
                   <li key={it.id} className={open === it.id ? 'open' : ''}>
@@ -260,30 +274,6 @@ function ItemForm({ item, menu, ingredients, ingName, onChange, onUpload, onRemo
       <fieldset><legend>{t('suitsDiets')}</legend>
         {DIETS.map(d => <label key={d.id} className="check"><input type="checkbox" checked={!!item.diet?.includes(d.id)} onChange={() => toggle('diet', d.id)} />{L(d)}</label>)}
         <label className="check"><input type="checkbox" checked={!!item.milk} onChange={e => onChange(it => { it.milk = e.target.checked || undefined })} />{t('guestPicksMilk')}</label>
-      </fieldset>
-
-      <fieldset><legend>{t('goesWith')}</legend>
-        <p className="mute small">{t('goesWithHint')}</p>
-        {(item.goesWith ?? []).length > 0 && <p className="small"><b>{t('goesWithNow')}:</b> {(item.goesWith ?? []).map(g => { const x = menu.categories.flatMap(c => c.items).find(i => i.id === g); return x ? L(x) : g }).join(lang === 'ar' ? '، ' : ', ')}</p>}
-        {menu.categories.map(c => {
-          const others = c.items.filter(x => x.id !== item.id)
-          if (!others.length) return null
-          return (
-            <div key={c.id} className="goes-with">
-              <span className="mute small">{L(c)}</span>
-              <div className="chips">
-                {others.map(x => {
-                  const on = !!item.goesWith?.includes(x.id)
-                  return <button key={x.id} type="button" aria-pressed={on} onClick={() => onChange(it => {
-                    const list = (it.goesWith ?? []).filter(g => g !== x.id)
-                    if (!on) list.push(x.id)
-                    if (list.length) it.goesWith = list.slice(0, 8); else delete it.goesWith
-                  })}>{L(x) || x.id}</button>
-                })}
-              </div>
-            </div>
-          )
-        })}
       </fieldset>
 
       <fieldset><legend>{t('sizes')}</legend>

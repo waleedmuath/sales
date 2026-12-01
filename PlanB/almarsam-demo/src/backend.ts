@@ -98,7 +98,7 @@ const env: any = {
 const exec = { waitUntil: (p: Promise<unknown>) => { Promise.resolve(p).catch(e => console.warn('bg', e)) }, passThroughOnException() {} }
 
 // ---- keeping this viewer's state between visits (IndexedDB; works without it too)
-const IDB = 'almarsam-salas-v3'
+const IDB = 'almarsam-salas-v4'
 let idb: IDBDatabase | null = null
 const openIdb = () => new Promise<IDBDatabase | null>(ok => {
   try { const r = indexedDB.open(IDB, 1); r.onupgradeneeded = () => { r.result.createObjectStore('kv'); r.result.createObjectStore('media') }; r.onsuccess = () => ok(r.result); r.onerror = () => ok(null) } catch { ok(null) }
