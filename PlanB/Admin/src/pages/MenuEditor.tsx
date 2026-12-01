@@ -172,7 +172,7 @@ export function MenuEditor() {
                       <span>{money(it.price)}</span>
                       {!it.recipe?.length && <Badge tone="warn">{t('noRecipe')}</Badge>}
                     </button>
-                    {open === it.id && <ItemForm item={it} menu={menu} ingredients={ingredients} ingName={ingName}
+                    {open === it.id && <ItemForm item={it} ingredients={ingredients} ingName={ingName}
                       onChange={fn => editItem(c.id, it.id, fn)}
                       onUpload={file => { void upload(c.id, it.id, file) }}
                       onRemove={() => edit(m => { const cat = m.categories.find(x => x.id === c.id)!; cat.items = cat.items.filter(x => x.id !== it.id); return m })} />}
@@ -232,9 +232,8 @@ export function MenuEditor() {
   )
 }
 
-function ItemForm({ item, menu, ingredients, ingName, onChange, onUpload, onRemove }: {
+function ItemForm({ item, ingredients, ingName, onChange, onUpload, onRemove }: {
   item: MenuItem
-  menu: MenuData
   ingredients: Ingredient[]
   ingName: (id: string) => string
   onChange: (fn: (it: MenuItem) => void) => void
