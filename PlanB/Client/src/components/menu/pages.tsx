@@ -1,6 +1,7 @@
 import { getBrand } from '../../constants/cafe';
-import React, { useLayoutEffect, useRef, useState } from 'react';
-import { COFFEE_ITEMS, TREAT_ITEMS } from './data';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
+import { CATS, COFFEE_ITEMS, TREAT_ITEMS } from './data';
+import type { CatView } from './data';
 import { PagedWheel } from './wheel';
 import { allergyConflicts, unitPrice } from '@shared/menu/logic.ts';
 import { baseSize, coffeeName, euro, itemDesc, itemName, itemsOf, sizeScale, treatName } from './model';
@@ -104,6 +105,10 @@ export const IntroPage: React.FC<{ stage: Stage; onEnter: () => void }> = ({ sta
 
 /* ---------- 2. Menu home: Coffee / Sweets tabs over the wheel or the plain list ---------- */
 const TABS_H = 52;
+const CHIPS_H = 42;
+/** the owner's categories show as a row of chips under the tabs when there are more than two */
+const hasChips = () => CATS.length > 2;
+const TOP = () => TABS_H + (hasChips() ? CHIPS_H : 0);
 
 export const HomePage: React.FC<{
   stage: Stage;
@@ -116,6 +121,19 @@ export const HomePage: React.FC<{
   onOpen: (kind: Kind, index: number) => void;
   register: (wheel: PagedWheel | null) => void;
 }> = ({ stage, ar, tab, view, getStart, onTab, onIndex, onOpen, register }) => {
+  const wheel = useRef<PagedWheel | null>(null);
+  const reg = useCallback((w: PagedWheel | null) => { wheel.current = w; register(w); }, [register]);
+  const [cur, setCur] = useState(() => getStart(tab));
+  const onIdx = useCallback((i: number) => { setCur(i); onIndex(i); }, [onIndex]);
+  const cats = CATS.filter(c => c.kind === tab);
+  const curCat = [...cats].reverse().find(c => c.first <= cur)?.id;
+  /** a chip takes the guest to its category: the wheel turns to its first item, the list scrolls to its heading */
+  const goCat = (c: CatView) => {
+    if (c.kind !== tab) { onTab(c.kind); return; }
+    if (view === 'wheel') wheel.current?.settleTo(c.first);
+    else document.getElementById(`cm-cat-${c.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    setCur(c.first);
+  };
   // a tab change slides the new content in from its side (mirrored in Arabic), a view change just fades
   const [swap, setSwap] = useState({ tab, view, dx: 0, k: 0 });
   if (swap.tab !== tab || swap.view !== view) {
@@ -130,7 +148,7 @@ export const HomePage: React.FC<{
         style={{ '--dx': `${swap.dx * (ar ? -1 : 1)}px` } as React.CSSProperties}
       >
         {view === 'wheel'
-          ? <WheelView stage={stage} ar={ar} kind={tab} getStart={getStart} onIndex={onIndex} onOpen={onOpen} register={register} />
+          ? <WheelView stage={stage} ar={ar} kind={tab} getStart={getStart} onIndex={onIdx} onOpen={onOpen} register={reg} />
           : <ListView ar={ar} kind={tab} onOpen={onOpen} />}
       </div>
       <div className="cm-tabs-row">
@@ -150,6 +168,13 @@ export const HomePage: React.FC<{
           ))}
         </div>
       </div>
+      {hasChips() && (
+        <div className="cm-cats" dir={ar ? 'rtl' : 'ltr'} role="group" aria-label={ar ? 'أقسام المنيو' : 'Menu sections'}>
+          {cats.map(c => (
+            <button key={c.id} type="button" className={`cm-cat${curCat === c.id ? ' on' : ''}`} aria-pressed={curCat === c.id} onClick={() => goCat(c)}>{ar ? c.ar : c.en}</button>
+          ))}
+        </div>
+      )}
     </div>
   );
 };
@@ -222,7 +247,7 @@ const WheelView: React.FC<{
       },
       // a tap opens whichever row it lands on, the front-most first (GestureDetector per page)
       onTap: (_x, y) => {
-        if (y < (hostRef.current?.getBoundingClientRect().top ?? 0) + TABS_H) return;
+        if (y < (hostRef.current?.getBoundingClientRect().top ?? 0) + TOP()) return;
         for (let i = list.length - 1; i >= 0; i--) {
           const el = cards.current[i];
           if (!el || el.style.visibility === 'hidden') continue;
@@ -272,7 +297,7 @@ const WheelView: React.FC<{
         </div>
       ))}
 
-      <div className="cm-head" style={{ top: TABS_H }}>
+      <div className="cm-head" style={{ top: TOP() }}>
         <div className="cm-strip" style={{ transform: `translateX(${-100 * active}%)` }}>
           {items.map((c, i) => (
             <div key={c.id} className="cm-strip-cell">
@@ -295,10 +320,12 @@ const nameFit = (name: string): React.CSSProperties => {
 
 /* the same items as a plain menu list: picture, name, a line of description, price */
 const ListView: React.FC<{ ar: boolean; kind: Kind; onOpen: (kind: Kind, index: number) => void }> = ({ ar, kind, onOpen }) => (
-  <div className="cm-lv" dir={ar ? 'rtl' : 'ltr'} style={{ paddingTop: TABS_H }}>
+  <div className="cm-lv" dir={ar ? 'rtl' : 'ltr'} style={{ paddingTop: TOP() }}>
     <ul className="cm-lv-list">
       {itemsOf(kind).map((it, i) => (
-        <li key={it.id} className="cm-lv-item" style={{ '--k': i } as React.CSSProperties}>
+        <React.Fragment key={it.id}>
+        {hasChips() && CATS.find(c => c.kind === kind && c.first === i) && (() => { const c = CATS.find(x => x.kind === kind && x.first === i)!; return <li className="cm-lv-cat" id={`cm-cat-${c.id}`}>{ar ? c.ar : c.en}</li>; })()}
+        <li className="cm-lv-item" style={{ '--k': i } as React.CSSProperties}>
           <button type="button" className="cm-lv-row" onClick={() => onOpen(kind, i)}>
             <span className={`cm-lv-thumb${'k' in it && (it as { k: number }).k < 1 ? ' tight' : ''}`}>
               <img data-hero={`${kind}_${it.id}`} data-w={it.w} data-h={it.h} src={it.image} alt="" draggable={false} />
@@ -310,6 +337,7 @@ const ListView: React.FC<{ ar: boolean; kind: Kind; onOpen: (kind: Kind, index: 
             <span className="cm-lv-price">{euro(it.price)}</span>
           </button>
         </li>
+        </React.Fragment>
       ))}
     </ul>
   </div>

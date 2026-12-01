@@ -132,7 +132,11 @@ export function MenuEditor() {
           </Card>
 
           {menu.categories.map(c => (
-            <Card key={c.id} title={L(c)} action={<Badge tone="mute">{c.items.length}</Badge>}>
+            <Card key={c.id} title={L(c)} action={<span className="row-gap">
+              {/* the guest's menu shows the sections in this order, each as a chip to tap */}
+              <button className="btn sm" type="button" aria-label={t('moveUp')} disabled={menu.categories[0].id === c.id} onClick={() => edit(m => { const i = m.categories.findIndex(x => x.id === c.id); if (i > 0) [m.categories[i - 1], m.categories[i]] = [m.categories[i], m.categories[i - 1]]; return m })}>↑</button>
+              <button className="btn sm" type="button" aria-label={t('moveDown')} disabled={menu.categories[menu.categories.length - 1].id === c.id} onClick={() => edit(m => { const i = m.categories.findIndex(x => x.id === c.id); if (i >= 0 && i < m.categories.length - 1) [m.categories[i + 1], m.categories[i]] = [m.categories[i], m.categories[i + 1]]; return m })}>↓</button>
+              <Badge tone="mute">{c.items.length}</Badge></span>}>
               <div className="form-grid">
                 <label className="field"><span>{t('nameAr')}</span><input className="input" value={c.ar} onChange={e => editCat(c.id, x => { x.ar = e.target.value })} /></label>
                 <label className="field"><span>{t('nameEn')}</span><input className="input" dir="ltr" value={c.en} onChange={e => editCat(c.id, x => { x.en = e.target.value })} /></label>

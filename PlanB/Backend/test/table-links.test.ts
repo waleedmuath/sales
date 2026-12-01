@@ -66,7 +66,7 @@ test('a part payment keeps the table open', async () => {
   assert.ok(app.linkKey('05'), 'still open')
 })
 
-test('two hours with nothing at the table close it by itself', async () => {
+test('six hours with nothing at the table close it by itself', async () => {
   const app = await createApp()
   const guest = await app.signIn()
   const k = app.linkKey('05')!
@@ -76,4 +76,18 @@ test('two hours with nothing at the table close it by itself', async () => {
   app.db.raw.prepare(`UPDATE branch_tables SET last_seen = ? WHERE id = '05'`).run(past)
   assert.equal((await order(app, guest, 'order-l030')).body.error, 'scan table')
   assert.equal((await app.join(guest, '05', { k })).body.error, 'table closed')
+})
+
+test('after an hour away the guest\'s session renews by itself on the same link while the table is open', async () => {
+  const app = await createApp()
+  const guest = await app.signIn()
+  const k = app.linkKey('05')!
+  await app.join(guest, '05', { k })
+  assert.equal((await order(app, guest, 'order-l040')).status, 200)
+  // an hour and a bit later: the session ran out, the table did not
+  app.db.raw.prepare(`UPDATE table_sessions SET expires = ? WHERE table_id = '05'`).run(Date.now() - 60_000)
+  app.db.raw.prepare(`UPDATE branch_tables SET last_seen = ? WHERE id = '05'`).run(Date.now() - 70 * 60_000)
+  assert.equal((await order(app, guest, 'order-l041')).body.error, 'scan table')
+  assert.equal((await app.join(guest, '05', { k })).status, 200)
+  assert.equal((await order(app, guest, 'order-l042')).status, 200)
 })

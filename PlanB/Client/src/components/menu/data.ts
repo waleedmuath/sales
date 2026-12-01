@@ -20,6 +20,8 @@ export interface CoffeeItemData {
   h: number;
   price: number;
   item: MenuItem;
+  /** the owner's category it sits in (its id) */
+  cat?: string;
 }
 
 export interface TreatItemData extends CoffeeItemData {
@@ -30,6 +32,9 @@ export interface TreatItemData extends CoffeeItemData {
 
 export const COFFEE_ITEMS: CoffeeItemData[] = [];
 export const TREAT_ITEMS: TreatItemData[] = [];
+/** the owner's categories as the guest can jump to them: which wheel, and where in it the category starts */
+export interface CatView { id: string; ar: string; en: string; kind: 'coffee' | 'treat'; first: number }
+export const CATS: CatView[] = [];
 
 /** A picture for an item the owner added without one. */
 const FALLBACK = { image: '/media/emblem.png', w: 600, h: 600 };
@@ -59,10 +64,17 @@ export function loadMenu(menu: MenuResponse, guest: GuestFilter | null): number 
     if (!ok) hidden++;
     return ok;
   };
-  const drinks = menu.categories.filter(c => c.kind === 'drink').flatMap(c => c.items).filter(keep);
-  const food = menu.categories.filter(c => c.kind === 'food').flatMap(c => c.items).filter(keep);
-  COFFEE_ITEMS.splice(0, COFFEE_ITEMS.length, ...drinks.map(view));
-  TREAT_ITEMS.splice(0, TREAT_ITEMS.length, ...food.map(it => { const v = view(it); return { ...v, calories: it.calories ?? '', k: /\/assets\/images\/treat\//.test(v.image) ? 1 : 0.58 }; }));
+  const drinkCats = menu.categories.filter(c => c.kind === 'drink');
+  const foodCats = menu.categories.filter(c => c.kind === 'food');
+  const drinks = drinkCats.flatMap(c => c.items.filter(keep).map(it => ({ ...view(it), cat: c.id })));
+  const food = foodCats.flatMap(c => c.items.filter(keep).map(it => { const v = view(it); return { ...v, cat: c.id, calories: it.calories ?? '', k: /\/assets\/images\/treat\//.test(v.image) ? 1 : 0.58 }; }));
+  COFFEE_ITEMS.splice(0, COFFEE_ITEMS.length, ...drinks);
+  TREAT_ITEMS.splice(0, TREAT_ITEMS.length, ...food);
+  const cats: CatView[] = [];
+  for (const [list, cs, kind] of [[drinks, drinkCats, 'coffee'], [food, foodCats, 'treat']] as const) {
+    for (const c of cs) { const first = list.findIndex(x => x.cat === c.id); if (first >= 0) cats.push({ id: c.id, ar: c.ar, en: c.en, kind, first }); }
+  }
+  CATS.splice(0, CATS.length, ...cats);
   return hidden;
 }
 

@@ -952,3 +952,16 @@ html.preview #intro{ display:none !important; }
 .cm-name{ display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; line-height:1.15; }
 .cm-strip-cell{ padding:0 56px; }
 .cm-lv-thumb.tight img{ width:72px; height:72px; margin-top:0; border-radius:50%; object-fit:cover; }
+
+/* the toast rises from the bottom edge as a bar, not a bubble in the middle of the screen */
+.toast{ left:50%; right:auto; width:calc(100% - 24px); max-width:520px; bottom:calc(12px + env(safe-area-inset-bottom,0px)); border-radius:18px; padding:14px 18px; text-align:start;
+  transform:translate(-50%, calc(100% + 40px)); transition:opacity .25s var(--ease), transform .45s var(--ios); }
+.toast.show{ transform:translate(-50%, 0); }
+
+/* the owner's menu sections, one tap each */
+.cm-cats{ position:absolute; left:0; right:0; top:52px; z-index:6; height:42px; display:flex; gap:8px; align-items:center; padding:0 14px; overflow-x:auto; scrollbar-width:none; background:#fff; }
+.cm-cats::-webkit-scrollbar{ display:none; }
+.cm-cat{ flex:none; height:32px; padding:0 14px; border:1px solid rgba(20,0,6,.12); border-radius:99px; background:#fff; font:600 13px/1 var(--f-menu, 'Montserrat','IBM Plex Sans Arabic',sans-serif) !important; color:rgba(20,0,6,.7) !important; transition:background-color .2s, color .2s, border-color .2s; }
+.cm-cat.on{ background:var(--menu-ink, #140006); border-color:var(--menu-ink, #140006); color:#fff !important; }
+.cm-lv-cat{ list-style:none; padding:16px 6px 6px; font:700 15px/1.2 var(--f-menu, 'Montserrat','IBM Plex Sans Arabic',sans-serif); color:var(--menu-ink, #140006); scroll-margin-top:100px; }
+.cm-lv-cat + .cm-lv-item{ border-top:0 !important; }

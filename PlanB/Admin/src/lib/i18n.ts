@@ -389,6 +389,8 @@ export const D = {
 
   calories: ['الطاقة', 'Energy'],
   goesWith: ['ما يُعرض معه', 'Goes well with'],
+  moveUp: ['حرّك القسم للأعلى', 'Move the section up'],
+  moveDown: ['حرّك القسم للأسفل', 'Move the section down'],
   goesWithHint: ['اختر الأصناف التي تُعرض على الضيف عندما يطلب هذا الصنف، بالترتيب الذي تريده. مثلاً القهوة مع الحلويات، والبيتزا مع السلطة.', 'Pick what the guest is offered with this item, in your order. A coffee with a dessert, a pizza with a salad.'],
   goesWithNow: ['يُعرض معه الآن', 'Offered with it'],
 

@@ -238,6 +238,15 @@ export function useServer(lang: 'ar' | 'en') {
     }
   }, [config, tableNumber]);
 
+  const joinRef = useRef<(() => Promise<Presence>) | null>(null);
+  joinRef.current = join;
+  // coming back to the page renews an hour that ran out
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === 'visible' && getToken()) void joinRef.current?.(); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, []);
+
   // opening the app from a sticker (or the counter) while signed in opens the table by itself
   const joined = useRef(false);
   useEffect(() => {
@@ -249,7 +258,8 @@ export function useServer(lang: 'ar' | 'en') {
 
   /** A server answer that means "no table session": remember it, so the app can say so. */
   const ended = useCallback((e: unknown) => {
-    if (e instanceof ApiError && e.status === 403 && e.body.error === 'scan table') setPresence('ended');
+    // the guest's hour ran out: renew it by itself on the same link; only a closed table stays 'ended'
+    if (e instanceof ApiError && e.status === 403 && e.body.error === 'scan table') { setPresence('ended'); void joinRef.current?.(); }
     if (e instanceof ApiError && e.status === 403 && e.body.error === 'blocked') setPresence('blocked');
   }, []);
 

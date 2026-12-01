@@ -17,8 +17,9 @@ import { bump, emit, getBranch } from './branch.ts'
                          a position and the owner has not turned the check off); no position, no table
     3. someone is there  when a camera watches the table and sees nobody, the table is not opened
     4. it ends           the waiter closes the table, or the check is paid in full, or the camera sees it
-                         empty, or nothing happened at the table for IDLE_MS: the table's `epoch` goes up and
-                         every session of the old one dies
+                         empty, or nothing happened at the table for IDLE_MS (6 hours): the table's `epoch` goes
+                         up and every session of the old one dies. A guest's own session lasts SESSION_MS (an
+                         hour) from their last action and renews by itself on the same link while the table is open
     5. the right link    the table's link carries a key (`k`). Closing the table clears it, so a link kept
                          from an earlier visit opens nothing; the staff open the table again for the next
                          guests, which makes a new key and a new link. Within one visit the guest can leave
@@ -29,8 +30,10 @@ import { bump, emit, getBranch } from './branch.ts'
 */
 
 const COUNTER_SESSION_MS = 30 * 60_000
-/** a table where nobody ordered, asked or looked at the bill for this long is closed by itself */
-export const IDLE_MS = 2 * 60 * 60_000
+/** a guest's session lasts an hour from their last order, call or look at the bill, and renews by itself while the table is open */
+export const SESSION_MS = 60 * 60_000
+/** a table where nothing at all happened for this long (a link kept overnight) is closed by itself */
+export const IDLE_MS = 6 * 60 * 60_000
 /** a position this inaccurate is not trusted to put someone inside the radius, but the doubt is capped */
 const MAX_DOUBT_M = 100
 /** unpaid orders one guest may have open at once */
@@ -110,7 +113,7 @@ export async function joinTable(env: Env, memberId: string, branchId: string, ta
   }
 
   const now = Date.now()
-  const expires = now + (table === COUNTER ? COUNTER_SESSION_MS : Math.min(IDLE_MS, s.tableSessionMinutes * 60_000))
+  const expires = now + (table === COUNTER ? COUNTER_SESSION_MS : Math.min(SESSION_MS, s.tableSessionMinutes * 60_000))
   if (table !== COUNTER) await touch(env, branchId, table)
   await run(env, `INSERT INTO table_sessions (member_id, branch_id, table_id, epoch, created, expires) VALUES (?, ?, ?, ?, ?, ?)
     ON CONFLICT(member_id, branch_id, table_id) DO UPDATE SET epoch = excluded.epoch, expires = excluded.expires`, memberId, branchId, table, epoch, now, expires)
@@ -130,7 +133,7 @@ export async function requireTableSession(env: Env, memberId: string, branchId: 
     fail(403, 'scan table')
   }
   // still here: the guest's (and the table's) two hours start again
-  const ttl = table === COUNTER ? COUNTER_SESSION_MS : IDLE_MS
+  const ttl = table === COUNTER ? COUNTER_SESSION_MS : SESSION_MS
   await run(env, 'UPDATE table_sessions SET expires = ? WHERE member_id = ? AND branch_id = ? AND table_id = ?', now + ttl, memberId, branchId, table)
   if (table !== COUNTER) await touch(env, branchId, table)
 }

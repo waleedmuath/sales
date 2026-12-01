@@ -401,8 +401,12 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
       const err = e instanceof ApiError ? e : null;
       // the visit ended under them (the check was paid, or the table was closed): say exactly why
       if (err?.status === 403 && err.body.error === 'scan table') {
+        // the guest's hour ran out: on the same link of a still open table it renews by itself, and the order goes
         const p = await server.join();
-        showToast(tr(p === 'ok' ? 'pres_joined' : `pres_${p}`));
+        if (p !== 'ok') { showToast(tr(`pres_${p}`)); return; }
+        try {
+          openReceipt(await server.placeOrder({ takeaway, reward: useReward && (server.card?.rewards ?? 0) > 0 }));
+        } catch { showToast(ar ? 'تعذّر الإرسال، حاول مرة أخرى' : 'Could not send, try again'); }
         return;
       }
       showToast(err?.status === 409 && err.body.error === 'sold out'
