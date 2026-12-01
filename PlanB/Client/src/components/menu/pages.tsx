@@ -123,16 +123,19 @@ export const HomePage: React.FC<{
 }> = ({ stage, ar, tab, view, getStart, onTab, onIndex, onOpen, register }) => {
   const wheel = useRef<PagedWheel | null>(null);
   const reg = useCallback((w: PagedWheel | null) => { wheel.current = w; register(w); }, [register]);
-  const [cur, setCur] = useState(() => getStart(tab));
-  const onIdx = useCallback((i: number) => { setCur(i); onIndex(i); }, [onIndex]);
-  const cats = CATS.filter(c => c.kind === tab);
-  const curCat = [...cats].reverse().find(c => c.first <= cur)?.id;
-  /** a chip takes the guest to its category: the wheel turns to its first item, the list scrolls to its heading */
+  const cats = hasChips() ? CATS.filter(c => c.kind === tab) : [];
+  /** each of the owner's sections shows on its own: the wheel and the list hold only the chosen one */
+  const catAt = (i: number) => [...cats].reverse().find(c => c.first <= i) ?? cats[0];
+  const [sel, setSel] = useState<{ tab: Kind; id?: string }>(() => ({ tab, id: catAt(getStart(tab))?.id }));
+  const picked = sel.tab === tab ? cats.find(c => c.id === sel.id) : undefined;
+  const at = getStart(tab);
+  const cat = picked && at >= picked.first && at < picked.first + picked.count ? picked : catAt(at);
+  const range = cat ? { from: cat.first, to: cat.first + cat.count } : null;
+  const onIdx = useCallback((i: number) => { onIndex(i); }, [onIndex]);
   const goCat = (c: CatView) => {
     if (c.kind !== tab) { onTab(c.kind); return; }
-    if (view === 'wheel') wheel.current?.settleTo(c.first);
-    else document.getElementById(`cm-cat-${c.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    setCur(c.first);
+    onIndex(c.first);
+    setSel({ tab, id: c.id });
   };
   // a tab change slides the new content in from its side (mirrored in Arabic), a view change just fades
   const [swap, setSwap] = useState({ tab, view, dx: 0, k: 0 });
@@ -143,13 +146,13 @@ export const HomePage: React.FC<{
   return (
     <div className="cm-home">
       <div
-        key={`${tab}-${view}`}
+        key={`${tab}-${view}-${cat?.id ?? ''}`}
         className={`cm-home-body${swap.k ? ' cm-swap' : ''}`}
         style={{ '--dx': `${swap.dx * (ar ? -1 : 1)}px` } as React.CSSProperties}
       >
         {view === 'wheel'
-          ? <WheelView stage={stage} ar={ar} kind={tab} getStart={getStart} onIndex={onIdx} onOpen={onOpen} register={reg} />
-          : <ListView ar={ar} kind={tab} onOpen={onOpen} />}
+          ? <WheelView stage={stage} ar={ar} kind={tab} range={range} getStart={getStart} onIndex={onIdx} onOpen={onOpen} register={reg} />
+          : <ListView ar={ar} kind={tab} range={range} onOpen={onOpen} />}
       </div>
       <div className="cm-tabs-row">
         <div className="cm-tabs" role="tablist" dir={ar ? 'rtl' : 'ltr'} data-i={tab === 'coffee' ? 0 : 1}>
@@ -171,7 +174,7 @@ export const HomePage: React.FC<{
       {hasChips() && (
         <div className="cm-cats" dir={ar ? 'rtl' : 'ltr'} role="group" aria-label={ar ? 'أقسام المنيو' : 'Menu sections'}>
           {cats.map(c => (
-            <button key={c.id} type="button" className={`cm-cat${curCat === c.id ? ' on' : ''}`} aria-pressed={curCat === c.id} onClick={() => goCat(c)}>{ar ? c.ar : c.en}</button>
+            <button key={c.id} type="button" className={`cm-cat${cat?.id === c.id ? ' on' : ''}`} aria-pressed={cat?.id === c.id} onClick={() => goCat(c)}>{ar ? c.ar : c.en}</button>
           ))}
         </div>
       )}
@@ -184,29 +187,33 @@ const WheelView: React.FC<{
   stage: Stage;
   ar: boolean;
   kind: Kind;
+  /** the part of the kind's items to show (one owner section); places reported outside stay global */
+  range: { from: number; to: number } | null;
   getStart: (kind: Kind) => number;
   onIndex: (index: number) => void;
   onOpen: (kind: Kind, index: number) => void;
   register: (wheel: PagedWheel | null) => void;
-}> = ({ stage, ar, kind, getStart, onIndex, onOpen, register }) => {
-  const items = itemsOf(kind);
-  const [active, setActive] = useState(() => Math.min(items.length - 1, getStart(kind)));
+}> = ({ stage, ar, kind, range, getStart, onIndex, onOpen, register }) => {
+  const off = range?.from ?? 0;
+  const items = range ? itemsOf(kind).slice(range.from, range.to) : itemsOf(kind);
+  const local = (g: number) => Math.max(0, Math.min(items.length - 1, g - off));
+  const [active, setActive] = useState(() => local(getStart(kind)));
   const hostRef = useRef<HTMLDivElement | null>(null);
   const cards = useRef<Array<HTMLDivElement | null>>([]);
   const stageRef = useRef(stage);
-  const latest = useRef({ onOpen, onIndex, register, kind });
+  const latest = useRef({ onOpen, onIndex, register, kind, items, off, local });
   const getStartRef = useRef(getStart);
   const wheelRef = useRef<PagedWheel | null>(null);
 
   useLayoutEffect(() => {
     stageRef.current = stage;
-    latest.current = { onOpen, onIndex, register, kind };
+    latest.current = { onOpen, onIndex, register, kind, items, off, local };
   });
 
   useLayoutEffect(() => {
     const host = hostRef.current;
     if (!host) return;
-    const list = itemsOf(latest.current.kind);
+    const list = latest.current.items;
     /* PageView(viewportFraction .4) under Transform.scale(2.3, bottomCenter), each page padded .1H at
        the bottom and transformed about its bottom centre; computed straight into screen space so the
        pictures are drawn at their final size instead of being blown up 2.3x */
@@ -237,13 +244,13 @@ const WheelView: React.FC<{
     };
     const wheel = new PagedWheel({
       count: list.length,
-      initial: Math.min(list.length - 1, getStartRef.current(latest.current.kind)),
+      initial: latest.current.local(getStartRef.current(latest.current.kind)),
       scale: 2.3,
       pageExtent: () => 0.4 * stageRef.current.Hs,
       onFrame: layout,
       onIndex: i => {
         setActive(i);
-        latest.current.onIndex(i);
+        latest.current.onIndex(latest.current.off + i);
       },
       // a tap opens whichever row it lands on, the front-most first (GestureDetector per page)
       onTap: (_x, y) => {
@@ -253,7 +260,7 @@ const WheelView: React.FC<{
           if (!el || el.style.visibility === 'hidden') continue;
           const r = el.getBoundingClientRect();
           if (y >= r.top && y <= r.bottom) {
-            latest.current.onOpen(latest.current.kind, i);
+            latest.current.onOpen(latest.current.kind, latest.current.off + i);
             return;
           }
         }
@@ -293,7 +300,7 @@ const WheelView: React.FC<{
 
       {items.map((c, i) => (
         <div key={c.id} className="cm-cup" ref={el => { cards.current[i] = el; }}>
-          <img data-hero={`${kind}_${c.id}`} data-w={c.w} data-h={c.h} src={c.image} alt={itemName(kind, i, ar)} draggable={false} />
+          <img data-hero={`${kind}_${c.id}`} data-w={c.w} data-h={c.h} src={c.image} alt={itemName(kind, off + i, ar)} draggable={false} />
         </div>
       ))}
 
@@ -301,7 +308,7 @@ const WheelView: React.FC<{
         <div className="cm-strip" style={{ transform: `translateX(${-100 * active}%)` }}>
           {items.map((c, i) => (
             <div key={c.id} className="cm-strip-cell">
-              <span className="cm-name" dir="auto" data-hero={`${kind}_${c.id}_name`} style={nameFit(itemName(kind, i, ar))}>{itemName(kind, i, ar)}</span>
+              <span className="cm-name" dir="auto" data-hero={`${kind}_${c.id}_name`} style={nameFit(itemName(kind, off + i, ar))}>{itemName(kind, off + i, ar)}</span>
             </div>
           ))}
         </div>
@@ -319,13 +326,12 @@ const nameFit = (name: string): React.CSSProperties => {
 };
 
 /* the same items as a plain menu list: picture, name, a line of description, price */
-const ListView: React.FC<{ ar: boolean; kind: Kind; onOpen: (kind: Kind, index: number) => void }> = ({ ar, kind, onOpen }) => (
+const ListView: React.FC<{ ar: boolean; kind: Kind; range: { from: number; to: number } | null; onOpen: (kind: Kind, index: number) => void }> = ({ ar, kind, range, onOpen }) => (
   <div className="cm-lv" dir={ar ? 'rtl' : 'ltr'} style={{ paddingTop: TOP() }}>
     <ul className="cm-lv-list">
-      {itemsOf(kind).map((it, i) => (
+      {itemsOf(kind).map((it, i) => (!range || (i >= range.from && i < range.to)) && (
         <React.Fragment key={it.id}>
-        {hasChips() && CATS.find(c => c.kind === kind && c.first === i) && (() => { const c = CATS.find(x => x.kind === kind && x.first === i)!; return <li className="cm-lv-cat" id={`cm-cat-${c.id}`}>{ar ? c.ar : c.en}</li>; })()}
-        <li className="cm-lv-item" style={{ '--k': i } as React.CSSProperties}>
+        <li className="cm-lv-item" style={{ '--k': i - (range?.from ?? 0) } as React.CSSProperties}>
           <button type="button" className="cm-lv-row" onClick={() => onOpen(kind, i)}>
             <span className={`cm-lv-thumb${'k' in it && (it as { k: number }).k < 1 ? ' tight' : ''}`}>
               <img data-hero={`${kind}_${it.id}`} data-w={it.w} data-h={it.h} src={it.image} alt="" draggable={false} />

@@ -33,7 +33,7 @@ export interface TreatItemData extends CoffeeItemData {
 export const COFFEE_ITEMS: CoffeeItemData[] = [];
 export const TREAT_ITEMS: TreatItemData[] = [];
 /** the owner's categories as the guest can jump to them: which wheel, and where in it the category starts */
-export interface CatView { id: string; ar: string; en: string; kind: 'coffee' | 'treat'; first: number }
+export interface CatView { id: string; ar: string; en: string; kind: 'coffee' | 'treat'; first: number; count: number }
 export const CATS: CatView[] = [];
 
 /** A picture for an item the owner added without one. */
@@ -72,7 +72,7 @@ export function loadMenu(menu: MenuResponse, guest: GuestFilter | null): number 
   TREAT_ITEMS.splice(0, TREAT_ITEMS.length, ...food);
   const cats: CatView[] = [];
   for (const [list, cs, kind] of [[drinks, drinkCats, 'coffee'], [food, foodCats, 'treat']] as const) {
-    for (const c of cs) { const first = list.findIndex(x => x.cat === c.id); if (first >= 0) cats.push({ id: c.id, ar: c.ar, en: c.en, kind, first }); }
+    for (const c of cs) { const first = list.findIndex(x => x.cat === c.id); if (first >= 0) cats.push({ id: c.id, ar: c.ar, en: c.en, kind, first, count: list.filter(x => x.cat === c.id).length }); }
   }
   CATS.splice(0, CATS.length, ...cats);
   return hidden;

@@ -324,7 +324,7 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
         wheel.step(-1);
       } else if (top.name === 'home' && wheel && e.key === 'Enter') {
         e.preventDefault();
-        openItem(tabRef.current, wheel.index);
+        openItem(tabRef.current, wheelAt.current[tabRef.current]);
       }
     };
     window.addEventListener('keydown', onKey);
