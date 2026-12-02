@@ -1,10 +1,10 @@
 import { getBrand } from '../../constants/cafe';
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { CATS, COFFEE_ITEMS, TREAT_ITEMS } from './data';
-import type { CatView } from './data';
+import type { CatView, TreatItemData } from './data';
 import { PagedWheel } from './wheel';
 import { allergyConflicts, unitPrice } from '@shared/menu/logic.ts';
-import { baseSize, coffeeName, euro, itemDesc, itemName, itemsOf, sizeScale, treatName } from './model';
+import { baseSize, euro, itemDesc, itemName, itemsOf, sizeScale } from './model';
 import type { CartView } from './cart';
 import { View3D } from './view3d';
 import type { Kind, Size, Stage, View } from './model';
@@ -486,9 +486,17 @@ export const TreatsPage: React.FC<{
   onSkip: () => void;
   /** the owner's picks for this drink (places in TREAT_ITEMS, in order); null shows every treat */
   only?: number[] | null;
-}> = ({ stage, ar, coffee, start, hint, register, onPick, onSkip, only = null }) => {
-  // the wheel turns over LIST; `pos` and `idx` translate between its places and TREAT_ITEMS
-  const LIST = useRef(only?.length ? only : TREAT_ITEMS.map((_, i) => i)).current;
+  /** what the wheel offers: treats (after a drink) or drinks (after a plate); default treats */
+  kind?: Kind;
+  /** the item the page is about, shown behind the wheel; default the drink at `coffee` */
+  from?: { kind: Kind; index: number };
+}> = ({ stage, ar, coffee, start, hint, register, onPick, onSkip, only = null, kind = 'treat', from }) => {
+  const ITEMS = itemsOf(kind);
+  const srcKind: Kind = from?.kind ?? 'coffee';
+  const srcIdx = from?.index ?? coffee;
+  const calOf = (ti: number) => { const t = ITEMS[ti]; return 'calories' in t ? (t as TreatItemData).calories : ''; };
+  // the wheel turns over LIST; `pos` and `idx` translate between its places and ITEMS
+  const LIST = useRef(only?.length ? only : ITEMS.map((_, i) => i)).current;
   const pos = (treat: number) => Math.max(0, LIST.indexOf(treat));
   const first = useRef(Math.max(0, Math.min(only?.length ? pos(start) : start, LIST.length - 1))).current;
   const [active, setActive] = useState(first);
@@ -497,7 +505,7 @@ export const TreatsPage: React.FC<{
   const stageRef = useRef(stage);
   const registerRef = useRef(register);
   const wheelRef = useRef<PagedWheel | null>(null);
-  const c = COFFEE_ITEMS[coffee];
+  const c = itemsOf(srcKind)[srcIdx];
 
   useLayoutEffect(() => {
     stageRef.current = stage;
@@ -515,7 +523,7 @@ export const TreatsPage: React.FC<{
       const bh = Math.max(40, extent - 0.1 * H);
       const hc = 2 * bh;
       LIST.forEach((ti, i) => {
-        const t = TREAT_ITEMS[ti];
+        const t = ITEMS[ti];
         const el = cards.current[i];
         if (!el) return;
         const d = Math.abs(pos - i);
@@ -527,7 +535,7 @@ export const TreatsPage: React.FC<{
         const bx = W * (1.5 - s);
         const wc = hc * (t.w / t.h);
         // a photo of a whole plate fills its box; it is drawn smaller about the same centre
-        const fit = t.k;
+        const fit = 'k' in t ? (t as TreatItemData).k : 1;
         const visible = s > 0.02 && by > -20 && by - hc * s < Hs + 20;
         el.style.visibility = visible ? '' : 'hidden';
         if (!visible) return;
@@ -572,25 +580,25 @@ export const TreatsPage: React.FC<{
       <div className="cm-t-wheel" ref={hostRef}>
         <div className="cm-t-info" style={{ top: 0.4 * (Hs - colH) }}>
           {hint && <div className={`cm-t-hint${LIST[active] === hint.index ? ' on' : ''}`} dir="auto" aria-hidden={LIST[active] !== hint.index}><IconStar />{hint.text}</div>}
-          <Crossfade className="cm-t-price" value={euro(TREAT_ITEMS[LIST[active]].price)} />
+          <Crossfade className="cm-t-price" value={euro(ITEMS[LIST[active]].price)} />
           <div className="cm-t-names">
             <div className="cm-strip" style={{ transform: `translateX(${-100 * active}%)` }}>
               {LIST.map(ti => (
-                <div key={TREAT_ITEMS[ti].id} className="cm-t-name" dir="auto">{treatName(ti, ar)}</div>
+                <div key={ITEMS[ti].id} className="cm-t-name" dir="auto">{itemName(kind, ti, ar)}</div>
               ))}
             </div>
           </div>
         </div>
 
         <div className="cm-t-cup" style={{ left: -0.52 * W, width: W, height: 0.7 * H }}>
-          <img data-hero={`coffee_${c.id}`} data-w={c.w} data-h={c.h} src={c.image} alt="" draggable={false} />
+          <img data-hero={`${srcKind}_${c.id}`} data-w={c.w} data-h={c.h} src={c.image} alt="" draggable={false} />
         </div>
 
-        <Crossfade className="cm-t-cal" value={TREAT_ITEMS[LIST[active]].calories} />
+        <Crossfade className="cm-t-cal" value={calOf(LIST[active])} />
 
-        {LIST.map((ti, i) => { const t = TREAT_ITEMS[ti]; return (
+        {LIST.map((ti, i) => { const t = ITEMS[ti]; return (
           <div key={t.id} className="cm-treat" ref={el => { cards.current[i] = el; }}>
-            <img data-hero={`treat_${t.id}`} data-w={t.w} data-h={t.h} src={t.image} alt={treatName(ti, ar)} draggable={false} />
+            <img data-hero={`${kind}_${t.id}`} data-w={t.w} data-h={t.h} src={t.image} alt={itemName(kind, ti, ar)} draggable={false} />
           </div>
         ); })}
 
@@ -606,7 +614,7 @@ export const TreatsPage: React.FC<{
       </div>
 
       <div className="cm-t-top" style={{ width: W * 0.55 }}>
-        <h1 className="cm-title cm-title-end" dir="auto" data-hero={`coffee_${c.id}_name`}>{coffeeName(coffee, ar)}</h1>
+        <h1 className="cm-title cm-title-end" dir="auto" data-hero={`${srcKind}_${c.id}_name`}>{itemName(srcKind, srcIdx, ar)}</h1>
         <p className="cm-t-ask" dir="auto">{only?.length ? (ar ? 'ماذا تضيف معها؟' : 'Something with it?') : (ar ? 'هل تحب تضيف شيئاً حلواً؟' : 'Would you like to add some sweet treats?')}</p>
         <button type="button" className="cm-btn cm-skip" onClick={onSkip}>{ar ? 'لا، شكراً!' : 'No, thanks!'}</button>
       </div>

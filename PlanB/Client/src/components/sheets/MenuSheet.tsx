@@ -41,6 +41,7 @@ type RouteData =
   | { name: 'home' }
   | { name: 'details'; kind: Kind; index: number }
   | { name: 'treats'; coffee: number; start: number; pick: Offer | null; only: number[] | null }
+  | { name: 'drinks'; from: number; start: number; only: number[] }
   | { name: 'checkout'; coffee: number | null; treat: number | null };
 type Route = RouteData & { key: number };
 type Receipt = { order: SystemOrder; date: string };
@@ -368,6 +369,12 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
     return cats.filter(c => secs.includes(c.id)).flatMap(c => c.items.map(i => TREAT_ITEMS.findIndex(t => t.id === i.id))).filter(i => i >= 0);
   };
   const cartIds = cartView.valid.map(l => l.id);
+  /** the drinks the owner put with the section of this item (places in COFFEE_ITEMS) */
+  const sectionDrinks = (id: string): number[] => {
+    const cats = server.menu?.categories ?? [];
+    const secs = cats.find(c => c.items.some(i => i.id === id))?.goesWith ?? [];
+    return cats.filter(c => secs.includes(c.id)).flatMap(c => c.items.map(i => COFFEE_ITEMS.findIndex(x => x.id === i.id))).filter(i => i >= 0);
+  };
   const has = { coffee: COFFEE_ITEMS.some(c => cartIds.includes(c.id)), treat: TREAT_ITEMS.some(t => cartIds.includes(t.id)) };
   // the owner's own pairings come first: each section the owner put with a section in the cart (coffee → sweets,
   // food → juices) offers its first items the guest has not taken, one section after another
@@ -451,6 +458,7 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
     const top = stackRef.current[stackRef.current.length - 1];
     if (top.name === 'details') push({ name: 'checkout', coffee: top.kind === 'coffee' ? top.index : null, treat: top.kind === 'treat' ? top.index : null });
     else if (top.name === 'treats') push({ name: 'checkout', coffee: top.coffee, treat: null });
+    else if (top.name === 'drinks') push({ name: 'checkout', coffee: null, treat: top.from });
     else if (top.name === 'checkout') void checkout();
     else push({ name: 'checkout', coffee: null, treat: null });
   };
@@ -499,6 +507,11 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
                 if (owner.length) push({ name: 'treats', coffee: r.index, start: owner[0], pick: null, only: owner });
                 else push({ name: 'treats', coffee: r.index, start: led ? best.index : treatStart(), pick: led && best.reason !== 'usual' ? best : null, only: null });
               }
+              else if (r.kind === 'treat' && sectionDrinks(item.id).length) {
+                // after a plate: the drinks the owner put with its section, as the page after a drink
+                const drinks = sectionDrinks(item.id);
+                push({ name: 'drinks', from: r.index, start: drinks[0], only: drinks });
+              }
               else push({ name: 'checkout', coffee: r.kind === 'coffee' ? r.index : null, treat: r.kind === 'treat' ? r.index : null });
             }}
           />
@@ -515,6 +528,22 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
             onPick={treat => { server.setCart(c => addLine(c, TREAT_ITEMS[treat].item, r.pick?.index === treat ? { sug: true } : {})); push({ name: 'checkout', coffee: r.coffee, treat }); }}
             onSkip={() => push({ name: 'checkout', coffee: r.coffee, treat: null })}
             only={r.only}
+          />
+        );
+      case 'drinks':
+        return (
+          <TreatsPage
+            stage={stage}
+            ar={ar}
+            kind="coffee"
+            from={{ kind: 'treat', index: r.from }}
+            coffee={0}
+            start={r.start}
+            hint={null}
+            register={registerWheel(r.key)}
+            only={r.only}
+            onPick={drink => { server.setCart(c => addLine(c, COFFEE_ITEMS[drink].item, { milk: profile.milk || 'whole' })); push({ name: 'checkout', coffee: drink, treat: r.from }); }}
+            onSkip={() => push({ name: 'checkout', coffee: null, treat: r.from })}
           />
         );
       case 'checkout':
