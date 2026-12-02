@@ -698,7 +698,9 @@ body:has(#intro:not(.release)) .banner, body:has(#intro:not(.release)) .avatar, 
 
 /* 4. sweet treats */
 .cm-t-wheel{ position:absolute; inset:0; touch-action:none; }
-.cm-t-info{ position:absolute; left:0; right:0; }
+.cm-t-info{ position:absolute; left:0; right:0; z-index:3; pointer-events:none; }
+/* the name and price sit over the pictures: a soft light halo keeps them readable on any photo */
+.cm-t-info .cm-t-price, .cm-t-info .cm-t-name{ text-shadow:0 0 4px #fff, 0 0 10px #fff, 0 0 18px rgba(255,255,255,.9); }
 .cm-t-price{ height:28px; padding-right:20px; font:700 28px/1 'Montserrat',sans-serif; text-align:right; }
 .cm-t-names{ height:80px; margin-top:15px; overflow:hidden; }
 .cm-t-name{ flex:none; width:100%; padding:0 20px 0 220px; text-align:right; font:500 24px/1 var(--f-menu, 'Montserrat','IBM Plex Sans Arabic',sans-serif); color:rgba(20,0,6,.8); }
