@@ -56,6 +56,9 @@ function timestamp() {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
 }
 
+/** the small suggestion cards in the bag are off: the owner's suggestion page after an item is the way to offer */
+const SHOW_CART_CARDS = false
+
 export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) => {
   const { closeSheet, showToast, isAr, prefs, server, profile, signedIn, openSheet, tableNumber, t: tr, L } = useApp();
   const [ar, setAr] = useState(isAr);
@@ -531,10 +534,10 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
             busy={sending}
             reward={useReward}
             onReward={(server.card?.rewards ?? 0) > 0 ? setUseReward : undefined}
-            offers={offers.map(o => {
+            offers={SHOW_CART_CARDS ? offers.map(o => {
               const it = itemsOf(o.kind)[o.index];
               return { key: o.id, name: ar ? it.nameAr : it.name, image: it.image, price: unitPrice(it.item, {}), why: whyOf(o) };
-            })}
+            }) : []}
             onOffer={i => {
               const o = offers[i];
               if (!o) return;
