@@ -29,7 +29,7 @@ import {
   IntroPage,
   TreatsPage
 } from '../menu/pages';
-import { cafeHour, euro, habits, itemLabel, itemsOf, offersFor, setCurrency, wheelStart } from '../menu/model';
+import { cafeHour, euro, habits, itemLabel, itemsOf, learnt, offersFor, setCurrency, treatStart, wheelStart } from '../menu/model';
 import type { Offer } from '../menu/model';
 import { unitPrice } from '@shared/menu/logic.ts';
 import type { Kind, Size, Stage, View } from '../menu/model';
@@ -358,6 +358,12 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
     : o.reason === 'again' ? (ar ? 'من طلباتك المعتادة' : 'One of your usuals') : '');
   // at the checkout an offer must earn its place: something the counts tie to this cart or to this guest, or
   // else the kind the cart still lacks (food with drinks, a drink with food). A second coffee "because it sells" is noise.
+  /** the food the owner put with this item's section, as places in TREAT_ITEMS */
+  const sectionTreats = (id: string): number[] => {
+    const cats = server.menu?.categories ?? [];
+    const secs = cats.find(c => c.items.some(i => i.id === id))?.goesWith ?? [];
+    return cats.filter(c => secs.includes(c.id)).flatMap(c => c.items.map(i => TREAT_ITEMS.findIndex(t => t.id === i.id))).filter(i => i >= 0);
+  };
   const cartIds = cartView.valid.map(l => l.id);
   const has = { coffee: COFFEE_ITEMS.some(c => cartIds.includes(c.id)), treat: TREAT_ITEMS.some(t => cartIds.includes(t.id)) };
   // the owner's own pairings come first: each section the owner put with a section in the cart (coffee → sweets,
@@ -482,7 +488,15 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
             onAdd={choice => {
               const item = (r.kind === 'coffee' ? COFFEE_ITEMS : TREAT_ITEMS)[r.index].item;
               server.setCart(c => addLine(c, item, choice));
-              push({ name: 'checkout', coffee: r.kind === 'coffee' ? r.index : null, treat: r.kind === 'treat' ? r.index : null });
+              if (r.kind === 'coffee' && TREAT_ITEMS.length) {
+                // the owner's sections that go with this drink come first, and alone; else what guests take with it
+                const owner = sectionTreats(item.id);
+                const best = offersWith([...server.cart.map(l => l.id), item.id], { limit: 1, only: 'treat' })[0] ?? null;
+                const led = best && (best.reason !== 'usual' || learnt(server.pairs));
+                if (owner.length) push({ name: 'treats', coffee: r.index, start: owner[0], pick: null, only: owner });
+                else push({ name: 'treats', coffee: r.index, start: led ? best.index : treatStart(), pick: led && best.reason !== 'usual' ? best : null, only: null });
+              }
+              else push({ name: 'checkout', coffee: r.kind === 'coffee' ? r.index : null, treat: r.kind === 'treat' ? r.index : null });
             }}
           />
         );
