@@ -333,17 +333,26 @@ export function useServer(lang: 'ar' | 'en') {
     // kept across a failed send so a retry cannot create the order twice
     draftId.current ??= `g-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     let r: { order: SystemOrder; customer?: Customer };
+    // the café checks the phone is still inside it with every order, not only when the table opened
+    const pos = config.presence.locate ? await here() : null;
+    if (config.presence.locate && !pos) { setPresence('locate'); throw new ApiError(403, { error: 'location required' }); }
     try {
       r = await api<{ order: SystemOrder; customer?: Customer }>('/api/me/orders', {
-        body: { b: config.branch.id, id: draftId.current, table: opts.takeaway || !tableNumber ? 'counter' : tableNumber, lines: cart, note: opts.note, reward: opts.reward }
+        body: { b: config.branch.id, id: draftId.current, table: opts.takeaway || !tableNumber ? 'counter' : tableNumber, lines: cart, note: opts.note, reward: opts.reward, ...(pos ?? {}) }
       });
-    } catch (e) { ended(e); throw e; }
+    } catch (e) {
+      const why = e instanceof ApiError && e.status === 403 ? String(e.body.error ?? '') : '';
+      if (why === 'too far') { setAway(Number((e as ApiError).body.metres) || null); setPresence('far'); }
+      else if (why === 'location required') setPresence('locate');
+      else ended(e);
+      throw e;
+    }
     draftId.current = null;
     setCart([]);
     if (r.customer) { setCustomer(r.customer); void loadMe(); }
     void loadOrders();
     return r.order;
-  }, [config?.branch, tableNumber, cart, setCart, loadMe, loadOrders, ended]);
+  }, [config?.branch, config?.presence.locate, tableNumber, cart, setCart, loadMe, loadOrders, ended]);
 
   const collected = useCallback(async (id: string) => {
     await api(`/api/me/orders/${encodeURIComponent(id)}/collected`, { body: {} });

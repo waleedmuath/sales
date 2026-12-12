@@ -115,6 +115,32 @@ test('the position check: no position, too far, and inside the café', async () 
   assert.equal((await app.join(guest, '05', { lat: 31.9501, lng: 35.9101, acc: 15 })).status, 200)
 })
 
+test('the position is asked again with every order: opened inside, then gone home', async () => {
+  const app = await createApp()
+  const guest = await app.signIn()
+  app.db.raw.prepare(`UPDATE branches SET lat = 31.95, lng = 35.91 WHERE id = 'test'`).run()
+  const inside = { lat: 31.9501, lng: 35.9101, acc: 15 }
+  assert.equal((await app.join(guest, '05', inside)).status, 200)
+
+  // the table session is open, but an order with no position is refused
+  const none = await app.call('POST', '/api/me/orders', { token: guest, body: newOrder('order-geo1') })
+  assert.equal(none.status, 403)
+  assert.equal(none.body.error, 'location required')
+
+  // the same guest, now 2 km away, on the same live session: refused
+  const home = await app.call('POST', '/api/me/orders', { token: guest, body: { ...newOrder('order-geo2'), lat: 31.968, lng: 35.91, acc: 20 } })
+  assert.equal(home.status, 403)
+  assert.equal(home.body.error, 'too far')
+
+  // inside the café: the order goes
+  const ok = await app.call('POST', '/api/me/orders', { token: guest, body: { ...newOrder('order-geo3'), ...inside } })
+  assert.equal(ok.status, 200)
+
+  // a branch with no position has no check
+  app.db.raw.prepare(`UPDATE branches SET lat = NULL, lng = NULL WHERE id = 'test'`).run()
+  assert.equal((await app.call('POST', '/api/me/orders', { token: guest, body: newOrder('order-geo4') })).status, 200)
+})
+
 test('a table that does not exist cannot be joined', async () => {
   const app = await createApp()
   const guest = await app.signIn()

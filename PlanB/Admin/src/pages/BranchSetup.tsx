@@ -75,6 +75,23 @@ export function BranchSetup({ id }: { id: string }) {
     }, t('brDeleted'))
   }
 
+  // the owner stands inside the café and takes its position from this phone: guests farther than the
+  // ordering range (Settings) cannot order from their table
+  const [locating, setLocating] = useState(false)
+  const geoOn = form.lat !== '' && form.lng !== '' && settings.presenceRadius > 0
+  const useHere = () => {
+    if (!('geolocation' in navigator)) { toast(t('brLocFail')); return }
+    setLocating(true)
+    navigator.geolocation.getCurrentPosition(
+      p => {
+        setLocating(false)
+        setForm(x => ({ ...x, lat: p.coords.latitude.toFixed(6), lng: p.coords.longitude.toFixed(6) }))
+        toast(t('brLocGot', { m: Math.round(p.coords.accuracy) }))
+      },
+      () => { setLocating(false); toast(t('brLocFail')) },
+      { enableHighAccuracy: true, timeout: 15_000, maximumAge: 0 }
+    )
+  }
   const f = (k: keyof typeof form, label: string, opts: { dir?: 'ltr'; type?: string } = {}) => (
     <label className="field"><span>{label}</span><input className="input" dir={opts.dir} type={opts.type} value={form[k]} onChange={e => setForm({ ...form, [k]: e.target.value })} /></label>
   )
@@ -96,6 +113,10 @@ export function BranchSetup({ id }: { id: string }) {
             {settings.brand.wifi !== false && f('wifiPassword', t('brWifiPass'), { dir: 'ltr' })}
           </div>
           <p className="mute small">{t('brLocHint')}</p>
+          <div className="row-gap">
+            <button className="btn" type="button" disabled={locating} onClick={useHere}>📍 {locating ? t('brLocating') : t('brUseHere')}</button>
+            <Badge tone={geoOn ? 'ok' : 'warn'}>{geoOn ? t('brGeoOn', { m: settings.presenceRadius }) : t('brGeoOff')}</Badge>
+          </div>
           <button className="btn primary" type="button" onClick={() => { void saveDetails() }}>{t('save')}</button>
         </Card>
 

@@ -335,7 +335,19 @@ export const D = {
 
   brLng: ['خط الطول', 'Longitude'],
 
-  brLocHint: ['الموقع يجعل بطاقة الولاء في المحفظة تظهر على شاشة القفل قرب الفرع. انسخه من خرائط جوجل.', 'The location makes the wallet card show on the lock screen near the branch. Copy it from Google Maps.'],
+  brLocHint: ['موقع الفرع يمنع الطلب من خارجه: لا يطلب الضيف من طاولته إلا وهو داخل نطاق الطلب (في الإعدادات). ويُظهر بطاقة الولاء قرب الفرع. الأسهل: وأنت داخل المحل اضغط «استخدم موقعي الحالي» ثم احفظ.', 'The location stops ordering from outside: a guest must be within the ordering range (Settings) to order from the table. It also shows the wallet card near the branch. Easiest: inside the café press "Use my location", then save.'],
+
+  brUseHere: ['استخدم موقعي الحالي', 'Use my current location'],
+
+  brLocating: ['جاري تحديد الموقع…', 'Locating…'],
+
+  brLocGot: ['أُخذ الموقع (الدقة نحو {m} م). اضغط حفظ.', 'Location taken (about {m} m accuracy). Press save.'],
+
+  brLocFail: ['تعذّر أخذ الموقع. اسمح للمتصفح بالموقع وحاول مرة أخرى.', 'Could not get the location. Allow location for the browser and try again.'],
+
+  brGeoOn: ['فحص الموقع مفعّل: الطلب ضمن {m} م فقط', 'Location check on: orders within {m} m only'],
+
+  brGeoOff: ['فحص الموقع متوقف: ضع موقع الفرع واحفظ', 'Location check off: set the café location and save'],
 
   brMemberName: ['الاسم', 'Name'],
 
