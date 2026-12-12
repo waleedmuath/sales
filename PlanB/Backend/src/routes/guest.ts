@@ -14,7 +14,7 @@ import { bump, emit, getBranch, listBranches, publicBranch, tablesOf } from '../
 import { getCustomer, parseProfile, updateCustomer } from '../store/customers.ts'
 import { menuFor } from '../store/menu.ts'
 import { cancelOrder, createOrder, etaMinutes, memberOrders, orderRow, setOrderStatus, toOrder } from '../store/orders.ts'
-import { joinTable, MAX_UNPAID, requireTableSession, unpaidOf } from '../store/presence.ts'
+import { joinTable, MAX_UNPAID, positionOf, requireNear, requireTableSession, unpaidOf } from '../store/presence.ts'
 import { walletLinks, walletReady } from '../wallet/index.ts'
 import { claimUnit, getBill, requestBill, setSplit } from '../store/bills.ts'
 
@@ -198,6 +198,8 @@ export function guestRoutes(r: Router<Env>) {
     if (member.blocked) fail(403, 'blocked')
     const table = text(body.table, 16) || COUNTER
     await requireTableSession(c.env, id, branch.id, table)
+    // still inside the café now, not only when the table was opened
+    requireNear(branch, (await getSettings(c.env)).presenceRadius, positionOf(body))
     await limit(c.env, `order:${id}`, 10, 10 * 60_000)
     if ((await unpaidOf(c.env, id)) >= MAX_UNPAID) fail(429, 'unpaid orders', { max: MAX_UNPAID })
     const res = await createOrder(c.env, branch.id, { ...body, table, takeaway: table === COUNTER, pay: undefined }, 'guest', member)

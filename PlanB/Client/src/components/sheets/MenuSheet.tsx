@@ -367,6 +367,8 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
         : err?.status === 409 ? (ar ? 'المقهى لا يستقبل طلبات الآن' : 'The café is not taking orders right now')
         : err?.status === 403 && err.body.error === 'scan table' ? tr('pres_ended')
         : err?.status === 403 && err.body.error === 'blocked' ? tr('pres_blocked')
+        : err?.status === 403 && err.body.error === 'too far' ? tr('pres_far')
+        : err?.status === 403 && err.body.error === 'location required' ? tr('pres_locate')
         : err?.status === 429 && err.body.error === 'unpaid orders' ? tr('unpaidMax')
         : (ar ? 'تعذّر الإرسال، حاول مرة أخرى' : 'Could not send, try again'));
     } finally {

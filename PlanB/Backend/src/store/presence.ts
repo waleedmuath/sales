@@ -41,6 +41,28 @@ export function distanceM(a: { lat: number; lng: number }, b: { lat: number; lng
   return 2 * R * Math.asin(Math.sqrt(h))
 }
 
+/**
+ * The phone must be inside the café: within `radius` metres of the branch, less the phone's own doubt
+ * (capped at MAX_DOUBT_M, indoors GPS drifts). Off when the radius is 0 or the branch has no position.
+ * Asked when the table opens AND with every order, so a guest who opened the table inside and then went
+ * home (the session renews by itself for an hour) cannot keep ordering from there.
+ */
+export function requireNear(branch: { lat: number | null; lng: number | null }, radius: number, pos: Position | null): void {
+  if (!(radius > 0) || branch.lat === null || branch.lng === null) return
+  if (!pos) fail(403, 'location required')
+  const away = distanceM({ lat: branch.lat, lng: branch.lng }, pos!) - Math.min(Math.max(pos!.accuracy ?? 0, 0), MAX_DOUBT_M)
+  if (away > radius) fail(403, 'too far', { metres: Math.round(away) })
+}
+
+/** A position from a request body ({ lat, lng, acc }), or null when it has none. */
+export function positionOf(body: Record<string, unknown>): Position | null {
+  const n = (v: unknown, lo: number, hi: number) => { const x = typeof v === 'number' ? v : typeof v === 'string' && v !== '' ? Number(v) : NaN; return Number.isFinite(x) && x >= lo && x <= hi ? x : null }
+  const lat = n(body.lat, -90, 90), lng = n(body.lng, -180, 180)
+  if (lat === null || lng === null) return null
+  return { lat, lng, accuracy: n(body.acc, 0, 100000) ?? undefined }
+}
+
+
 /** The table's current epoch; the counter has none. */
 async function epochOf(env: Env, branchId: string, table: string): Promise<number> {
   if (table === COUNTER) return 0
@@ -56,11 +78,7 @@ export async function joinTable(env: Env, memberId: string, branchId: string, ta
   if (member?.blocked) fail(403, 'blocked')
   const epoch = await epochOf(env, branchId, table)
 
-  if (s.presenceRadius > 0 && branch.lat !== null && branch.lng !== null) {
-    if (!pos) fail(403, 'location required')
-    const away = distanceM({ lat: branch.lat, lng: branch.lng }, pos!) - Math.min(Math.max(pos!.accuracy ?? 0, 0), MAX_DOUBT_M)
-    if (away > s.presenceRadius) fail(403, 'too far', { metres: Math.round(away) })
-  }
+  requireNear(branch, s.presenceRadius, pos)
 
   if (table !== COUNTER) {
     const cam = await first<{ people: number; ts: number }>(env, 'SELECT people, ts FROM occupancy WHERE branch_id = ? AND table_id = ?', branchId, table)
