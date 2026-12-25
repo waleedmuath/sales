@@ -54,6 +54,26 @@
        "removable": true,
        "extra": 0.5
       }
+     ],
+     "parts": [
+      {
+       "g": "beans",
+       "list": [
+        "إسبريسو"
+       ]
+      },
+      {
+       "g": "milk",
+       "list": [
+        "حليب"
+       ]
+      },
+      {
+       "g": "flavor",
+       "list": [
+        "صوص خاص"
+       ]
+      }
      ]
     },
     {
@@ -96,6 +116,26 @@
       {
        "ing": "milk",
        "qty": 200
+      }
+     ],
+     "parts": [
+      {
+       "g": "beans",
+       "list": [
+        "إسبريسو"
+       ]
+      },
+      {
+       "g": "milk",
+       "list": [
+        "حليب"
+       ]
+      },
+      {
+       "g": "flavor",
+       "list": [
+        "ماء الورد"
+       ]
       }
      ]
     },
@@ -147,6 +187,26 @@
        "removable": false,
        "extra": 0.75
       }
+     ],
+     "parts": [
+      {
+       "g": "beans",
+       "list": [
+        "إسبريسو"
+       ]
+      },
+      {
+       "g": "milk",
+       "list": [
+        "حليب"
+       ]
+      },
+      {
+       "g": "flavor",
+       "list": [
+        "صوص فستق حلبي"
+       ]
+      }
      ]
     },
     {
@@ -196,6 +256,27 @@
        "removable": true,
        "extra": 0.5
       }
+     ],
+     "parts": [
+      {
+       "g": "beans",
+       "list": [
+        "إسبريسو"
+       ]
+      },
+      {
+       "g": "milk",
+       "list": [
+        "حليب"
+       ]
+      },
+      {
+       "g": "flavor",
+       "list": [
+        "قرفة",
+        "كراميل"
+       ]
+      }
      ]
     },
     {
@@ -223,6 +304,14 @@
       {
        "ing": "beans",
        "qty": 20
+      }
+     ],
+     "parts": [
+      {
+       "g": "beans",
+       "list": [
+        "قهوة مختصة"
+       ]
       }
      ]
     },
@@ -254,11 +343,43 @@
        "ing": "milk",
        "qty": 180
       }
+     ],
+     "parts": [
+      {
+       "g": "milk",
+       "list": [
+        "حليب"
+       ]
+      },
+      {
+       "g": "flavor",
+       "list": [
+        "شاي",
+        "هيل"
+       ]
+      }
      ]
     }
    ],
    "goesWith": [
     "sweets"
+   ],
+   "descGroups": [
+    {
+     "id": "beans",
+     "ar": "البن",
+     "en": "Coffee beans"
+    },
+    {
+     "id": "milk",
+     "ar": "الحليب",
+     "en": "Milk"
+    },
+    {
+     "id": "flavor",
+     "ar": "النكهات",
+     "en": "Flavours"
+    }
    ]
   },
   {
@@ -1069,6 +1190,32 @@
        "removable": true,
        "extra": 1
       }
+     ],
+     "parts": [
+      {
+       "g": "bread",
+       "list": [
+        "عجينة رقيقة"
+       ]
+      },
+      {
+       "g": "cheese",
+       "list": [
+        "موزاريلا"
+       ]
+      },
+      {
+       "g": "meat",
+       "list": [
+        "بيبروني"
+       ]
+      },
+      {
+       "g": "sauce",
+       "list": [
+        "صلصة طماطم"
+       ]
+      }
      ]
     },
     {
@@ -1099,6 +1246,32 @@
        "qty": 150,
        "removable": true
       }
+     ],
+     "parts": [
+      {
+       "g": "bread",
+       "list": [
+        "خبز بريوش"
+       ]
+      },
+      {
+       "g": "veg",
+       "list": [
+        "بطاطا"
+       ]
+      },
+      {
+       "g": "meat",
+       "list": [
+        "دجاج مشوي"
+       ]
+      },
+      {
+       "g": "sauce",
+       "list": [
+        "صوص"
+       ]
+      }
      ]
     },
     {
@@ -1124,6 +1297,26 @@
       {
        "ing": "pesto",
        "qty": 60
+      }
+     ],
+     "parts": [
+      {
+       "g": "bread",
+       "list": [
+        "سباغيتي"
+       ]
+      },
+      {
+       "g": "cheese",
+       "list": [
+        "بارميزان"
+       ]
+      },
+      {
+       "g": "sauce",
+       "list": [
+        "بيستو"
+       ]
       }
      ]
     },
@@ -1151,6 +1344,26 @@
        "removable": true,
        "extra": 1
       }
+     ],
+     "parts": [
+      {
+       "g": "veg",
+       "list": [
+        "سبانخ"
+       ]
+      },
+      {
+       "g": "fruit",
+       "list": [
+        "فراولة"
+       ]
+      },
+      {
+       "g": "cheese",
+       "list": [
+        "حلوم مشوي"
+       ]
+      }
      ]
     },
     {
@@ -1169,11 +1382,57 @@
        "ing": "fries",
        "qty": 200
       }
+     ],
+     "parts": [
+      {
+       "g": "veg",
+       "list": [
+        "بطاطا"
+       ]
+      },
+      {
+       "g": "sauce",
+       "list": [
+        "كاتشب"
+       ]
+      }
      ]
     }
    ],
    "goesWith": [
     "cold"
+   ],
+   "descGroups": [
+    {
+     "id": "bread",
+     "ar": "خبز وعجين",
+     "en": "Bread & dough"
+    },
+    {
+     "id": "veg",
+     "ar": "خضار",
+     "en": "Vegetables"
+    },
+    {
+     "id": "fruit",
+     "ar": "فواكه",
+     "en": "Fruit"
+    },
+    {
+     "id": "cheese",
+     "ar": "أجبان",
+     "en": "Cheese"
+    },
+    {
+     "id": "meat",
+     "ar": "لحوم ودجاج",
+     "en": "Meat & chicken"
+    },
+    {
+     "id": "sauce",
+     "ar": "صوصات",
+     "en": "Sauces"
+    }
    ]
   },
   {
@@ -1203,6 +1462,20 @@
        "ing": "cheesecake",
        "qty": 1
       }
+     ],
+     "parts": [
+      {
+       "g": "bread",
+       "list": [
+        "قاعدة بسكويت"
+       ]
+      },
+      {
+       "g": "cheese",
+       "list": [
+        "جبنة كريمية"
+       ]
+      }
      ]
     },
     {
@@ -1219,7 +1492,15 @@
      "w": 620,
      "h": 634,
      "dAr": "براونيز غنية بالشوكولاتة.",
-     "dEn": "Rich chocolate brownie."
+     "dEn": "Rich chocolate brownie.",
+     "parts": [
+      {
+       "g": "cream",
+       "list": [
+        "شوكولاتة"
+       ]
+      }
+     ]
     },
     {
      "id": "cookie",
@@ -1235,7 +1516,15 @@
      "w": 620,
      "h": 634,
      "dAr": "كوكيز طرية بقطع الشوكولاتة.",
-     "dEn": "Soft cookie with chocolate chunks."
+     "dEn": "Soft cookie with chocolate chunks.",
+     "parts": [
+      {
+       "g": "cream",
+       "list": [
+        "قطع شوكولاتة"
+       ]
+      }
+     ]
     },
     {
      "id": "donut",
@@ -1252,6 +1541,23 @@
      "h": 634,
      "dAr": "دونات محشية ومغطاة.",
      "dEn": "Filled, glazed donut."
+    }
+   ],
+   "descGroups": [
+    {
+     "id": "bread",
+     "ar": "خبز وعجين",
+     "en": "Bread & dough"
+    },
+    {
+     "id": "cheese",
+     "ar": "أجبان",
+     "en": "Cheese"
+    },
+    {
+     "id": "cream",
+     "ar": "كريمة وشوكولاتة",
+     "en": "Cream & chocolate"
     }
    ]
   }

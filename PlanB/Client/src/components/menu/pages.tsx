@@ -410,7 +410,7 @@ export const DetailsPage: React.FC<{
         {hit.contains.length > 0 && <p className="cm-warn" role="alert" dir="auto">⚠ {ar ? 'يحتوي على ما عندك حساسية منه: ' : 'Contains what you are allergic to: '}{hit.contains.map(allergenName).join(sep)}</p>}
         {hit.may.length > 0 && <p className="cm-warn may" role="alert" dir="auto">⚠ {ar ? 'يُحضَّر على نفس السطح مع: ' : 'Prepared on the same surface as: '}{hit.may.map(allergenName).join(sep)}</p>}
         {autoOut.length > 0 && <p className="cm-parts cm-auto" dir="auto">✓ {ar ? 'أزلنا ' : 'We left out '}{autoOut.map(ingName).join(sep)}{ar ? ' حسب تفضيلاتك' : ' (your preferences)'}</p>}
-        {(item.recipe?.length ?? 0) > 0 && <p className="cm-parts" dir="auto">{ar ? 'المكونات: ' : 'Made with: '}{item.recipe!.map(r => ingName(r.ing)).join(sep)}</p>}
+        {(item.recipe?.length ?? 0) > 0 && !it.parts.length && <p className="cm-parts" dir="auto">{ar ? 'المكونات: ' : 'Made with: '}{item.recipe!.map(r => ingName(r.ing)).join(sep)}</p>}
         <div className="cm-grow" />
         <div className="cm-d-price">{euro(price)}</div>
         {isCoffee && sizes.length > 0 && (

@@ -942,9 +942,9 @@ html.preview #intro{ display:none !important; }
 .cm-lv-cat + .cm-lv-item{ border-top:0 !important; }
 
 /* the item's description in parts: one row per kind the owner set for its section (vegetables, fruit, nuts…) */
-.cm-d-parts{ list-style:none; margin:14px 0 0; padding:0; display:grid; gap:8px; width:64%; max-width:340px; }
-.cm-d-parts li{ display:grid; gap:5px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.72); box-shadow:0 1px 4px rgba(20,0,6,.06); }
-.cm-dp-k{ display:flex; align-items:center; gap:6px; font:700 13px/1.2 var(--f-menu, 'Montserrat','IBM Plex Sans Arabic',sans-serif); color:var(--menu-ink, #140006); }
+.cm-d-parts{ list-style:none; margin:12px 0 0; padding:0; display:grid; gap:6px; width:66%; max-width:340px; }
+.cm-d-parts li{ display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; padding:6px 10px; border-radius:12px; background:rgba(255,255,255,.72); box-shadow:0 1px 4px rgba(20,0,6,.06); }
+.cm-dp-k{ flex:none; display:flex; align-items:center; gap:5px; font:700 13px/1.2 var(--f-menu, 'Montserrat','IBM Plex Sans Arabic',sans-serif); color:var(--menu-ink, #140006); }
 .cm-dp-k i{ font-style:normal; font-size:15px; }
-.cm-dp-v{ display:flex; flex-wrap:wrap; gap:5px; }
-.cm-dp-v b{ padding:2px 9px; border-radius:99px; background:rgba(20,0,6,.07); font:500 13px/1.6 'Questrial','IBM Plex Sans Arabic',sans-serif; color:rgba(20,0,6,.8); }
+.cm-dp-v{ display:flex; flex-wrap:wrap; gap:4px; }
+.cm-dp-v b{ padding:1px 8px; border-radius:99px; background:rgba(20,0,6,.07); font:500 13px/1.6 'Questrial','IBM Plex Sans Arabic',sans-serif; color:rgba(20,0,6,.8); }
