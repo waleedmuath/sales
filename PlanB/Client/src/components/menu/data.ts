@@ -1,5 +1,6 @@
 import { allergyConflicts, suitsDiets } from '@shared/menu/logic.ts';
-import type { MenuItem, MenuResponse } from '@shared/menu/types.ts';
+import type { MenuCategory, MenuItem, MenuResponse } from '@shared/menu/types.ts';
+import { descIcon } from '@shared/menu/catalog.ts';
 import { asset } from '../../utils/asset';
 
 /*
@@ -22,7 +23,12 @@ export interface CoffeeItemData {
   item: MenuItem;
   /** the owner's category it sits in (its id) */
   cat?: string;
+  /** the description in parts, one line per kind, in the section's order */
+  parts: PartView[];
 }
+
+/** One line of an item's description: the kind's icon and name, and what the item has of it. */
+export interface PartView { g: string; icon: string; ar: string; en: string; list: string[] }
 
 export interface TreatItemData extends CoffeeItemData {
   calories: string;
@@ -41,9 +47,21 @@ const FALLBACK = { image: '/media/emblem.png', w: 600, h: 600 };
 /** The built-in menu pictures also come as WebP, 6x lighter: menus saved before the change still name the PNG. */
 const light = (src: string) => (/^\/assets\/images\/.+\.png$/.test(src) ? src.replace(/\.png$/, '.webp') : src);
 
-function view(it: MenuItem): CoffeeItemData {
+function partsOf(it: MenuItem, c?: MenuCategory): PartView[] {
+  const out: PartView[] = [];
+  for (const g of c?.descGroups ?? []) {
+    const p = it.parts?.find(x => x.g === g.id);
+    if (p?.list.length) out.push({ g: g.id, icon: descIcon(g.id), ar: g.ar, en: g.en, list: p.list });
+  }
+  return out;
+}
+
+function view(it: MenuItem, c?: MenuCategory): CoffeeItemData {
   const pic = it.image ? { image: it.image.startsWith('/') ? asset(light(it.image)) : it.image, w: it.w ?? 700, h: it.h ?? 766 } : FALLBACK;
-  return { id: it.id, name: it.en, nameAr: it.ar, description: it.dEn, descriptionAr: it.dAr, price: it.price, item: it, ...pic };
+  const parts = partsOf(it, c);
+  // with no written description, the list shows the parts on one short line instead
+  const short = (ar: boolean) => parts.map(p => p.list.join(ar ? '، ' : ', ')).join(' · ');
+  return { id: it.id, name: it.en, nameAr: it.ar, description: it.dEn || short(false), descriptionAr: it.dAr || short(true), price: it.price, item: it, parts, ...pic };
 }
 
 export interface GuestFilter { allergies: string[]; severe?: string[]; diets: string[]; filter: 'warn' | 'hide' }
@@ -66,8 +84,8 @@ export function loadMenu(menu: MenuResponse, guest: GuestFilter | null): number 
   };
   const drinkCats = menu.categories.filter(c => c.kind === 'drink');
   const foodCats = menu.categories.filter(c => c.kind === 'food');
-  const drinks = drinkCats.flatMap(c => c.items.filter(keep).map(it => ({ ...view(it), cat: c.id })));
-  const food = foodCats.flatMap(c => c.items.filter(keep).map(it => { const v = view(it); return { ...v, cat: c.id, calories: it.calories ?? '', k: /\/assets\/images\/treat\//.test(v.image) ? 1 : 0.58 }; }));
+  const drinks = drinkCats.flatMap(c => c.items.filter(keep).map(it => ({ ...view(it, c), cat: c.id })));
+  const food = foodCats.flatMap(c => c.items.filter(keep).map(it => { const v = view(it, c); return { ...v, cat: c.id, calories: it.calories ?? '', k: /\/assets\/images\/treat\//.test(v.image) ? 1 : 0.58 }; }));
   COFFEE_ITEMS.splice(0, COFFEE_ITEMS.length, ...drinks);
   TREAT_ITEMS.splice(0, TREAT_ITEMS.length, ...food);
   const cats: CatView[] = [];

@@ -1,5 +1,5 @@
 import { ALLERGEN_IDS, DIET_IDS, MILK_ALLERGENS, MILK_IDS, MILK_INGREDIENT, MILK_MAY_CONTAIN } from './catalog.ts'
-import type { MenuCategory, MenuData, MenuItem, MenuSize, Model3D, RecipeLine, Station } from './types.ts'
+import type { MenuCategory, MenuData, MenuItem, MenuSize, RecipeLine, DescGroup, DescPart, Station } from './types.ts'
 
 /** Amounts are kept to the fils, which also removes float noise from sums like 0.1 + 0.2. */
 export const money = (v: number) => Math.round(v * 1000) / 1000
@@ -152,31 +152,41 @@ function parseItem(raw: unknown, ingredients: ReadonlySet<string>): MenuItem | n
   const mayContain = ids(r.mayContain, ALLERGEN_IDS)
   const diet = ids(r.diet, DIET_IDS)
   const calories = text(r.calories, 20)
-  const model3d = parseModel3d(r.model3d)
   const goesWith = [...new Set((Array.isArray(r.goesWith) ? r.goesWith : []).map(x => text(x, 40)).filter(x => ID.test(x) && x !== id))].slice(0, 8)
+  const parts = parseParts(r.parts)
   return {
     id, ar: ar || en, en: en || ar, dAr: text(r.dAr, 600), dEn: text(r.dEn, 600), price, al: ids(r.al, ALLERGEN_IDS),
     ...(mayContain.length ? { mayContain } : {}), ...(diet.length ? { diet } : {}),
     ...(image && (image.startsWith('/') || image.startsWith('https://')) ? { image } : {}), ...(w && h ? { w, h } : {}),
     ...(calories ? { calories } : {}), ...(sizes ? { sizes } : {}), ...(r.milk === true ? { milk: true } : {}),
-    ...(recipe.length ? { recipe } : {}), ...(model3d ? { model3d } : {}), ...(goesWith.length ? { goesWith } : {})
+    ...(recipe.length ? { recipe } : {}), ...(goesWith.length ? { goesWith } : {}), ...(parts.length ? { parts } : {})
   }
 }
 
-function parseModel3d(v: unknown): Model3D | undefined {
-  if (!v || typeof v !== 'object') return undefined
-  const x = v as Record<string, unknown>
-  const src = text(x.src, 300)
-  if (!src.startsWith('/media/')) return undefined
-  const depth = num(x.depth, 0.1, 0.8)
-  const layers = (Array.isArray(x.layers) ? x.layers : []).slice(0, 8).map(l => {
-    const o = (l && typeof l === 'object' ? l : {}) as Record<string, unknown>
-    const ar = text(o.ar, 40), en = text(o.en, 40)
-    return { src: text(o.src, 300), ar: ar || en, en: en || ar }
-  }).filter(l => /^\/media\/[\w.-]+$/.test(l.src) && l.ar)
-  const more = layers.length ? { layers } : {}
-  if (x.kind === 'glb') return /\.glb$/.test(src) ? { src, kind: 'glb', ...more } : undefined
-  return { src, kind: x.kind === 'plate' ? 'plate' : 'cup', ...(depth !== null ? { depth } : {}), ...more }
+/** An item's description in parts: up to 10 kinds, up to 15 words each; empty kinds are dropped. */
+function parseParts(v: unknown): DescPart[] {
+  if (!Array.isArray(v)) return []
+  const out: DescPart[] = []
+  for (const raw of v.slice(0, 10)) {
+    const x = (raw ?? {}) as Record<string, unknown>
+    const g = text(x.g, 40)
+    const list = [...new Set((Array.isArray(x.list) ? x.list : []).map(w => text(w, 40)).filter(Boolean))].slice(0, 15)
+    if (ID.test(g) && list.length && !out.some(p => p.g === g)) out.push({ g, list })
+  }
+  return out
+}
+
+/** The kinds a section is described by: up to 10, each with a name. */
+function parseGroups(v: unknown): DescGroup[] {
+  if (!Array.isArray(v)) return []
+  const out: DescGroup[] = []
+  for (const raw of v.slice(0, 10)) {
+    const x = (raw ?? {}) as Record<string, unknown>
+    const id = text(x.id, 40)
+    const ar = text(x.ar, 30), en = text(x.en, 30)
+    if (ID.test(id) && (ar || en) && !out.some(g => g.id === id)) out.push({ id, ar: ar || en, en: en || ar })
+  }
+  return out
 }
 
 /**
@@ -213,7 +223,14 @@ export function parseMenu(raw: unknown, ingredients: ReadonlySet<string>): MenuD
     }
     const station = stations.find(s => s.id === x.station)?.id ?? stations[0].id
     const pairs = [...new Set((Array.isArray(x.goesWith) ? x.goesWith : []).map(g => text(g, 40)).filter(g => ID.test(g) && g !== id))].slice(0, 8)
-    categories.push({ id, ar: text(x.ar, 40) || text(x.en, 40) || id, en: text(x.en, 40) || text(x.ar, 40) || id, kind: x.kind === 'food' ? 'food' : 'drink', station, items, ...(pairs.length ? { goesWith: pairs } : {}) })
+    const descGroups = parseGroups(x.descGroups)
+    // an item keeps only the parts of kinds its section still has
+    for (const it of items) {
+      if (!it.parts) continue
+      it.parts = it.parts.filter(p => descGroups.some(g => g.id === p.g))
+      if (!it.parts.length) delete it.parts
+    }
+    categories.push({ id, ar: text(x.ar, 40) || text(x.en, 40) || id, en: text(x.en, 40) || text(x.ar, 40) || id, kind: x.kind === 'food' ? 'food' : 'drink', station, items, ...(pairs.length ? { goesWith: pairs } : {}), ...(descGroups.length ? { descGroups } : {}) })
   }
   if (seen.size < 1) return null
   // a pairing may only name a section, or an item, that is on the menu

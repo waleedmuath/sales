@@ -1,11 +1,10 @@
 import { useEffect, useState } from 'react'
 import { shrinkImage } from '../lib/shrink'
-import { ALLERGENS, DIETS } from '@shared/menu/catalog.ts'
+import { ALLERGENS, DESC_PRESETS, DIETS, descIcon } from '@shared/menu/catalog.ts'
 import { DRINK_SIZES } from '@shared/menu/seed.ts'
-import type { MenuCategory, MenuData, MenuItem, RecipeLine } from '@shared/menu/types.ts'
+import type { DescGroup, MenuCategory, MenuData, MenuItem, RecipeLine } from '@shared/menu/types.ts'
 import { UNITS, type Ingredient } from '@shared/inventory/types.ts'
 import { Badge, Card, PageHead, Seg } from '../components/ui'
-import { Model3DEditor } from '../components/Model3DEditor'
 import { api, ApiError } from '../lib/api'
 import { useStore } from '../store/context'
 import { menuCsv, mergeSheet, parseCsv, readSheet, type SheetProblem } from '@shared/menu/sheet.ts'
@@ -161,18 +160,18 @@ export function MenuEditor() {
                   })}
                 </div>
               </div>}
+              <DescGroupsEditor groups={c.descGroups ?? []} onChange={list => editCat(c.id, k => { if (list.length) k.descGroups = list; else delete k.descGroups })} />
               <ul className="menu-items">
                 {c.items.map(it => (
                   <li key={it.id} className={open === it.id ? 'open' : ''}>
                     <button className="menu-row" type="button" onClick={() => setOpen(open === it.id ? null : it.id)}>
                       {it.image ? <img src={it.image} alt="" /> : <span className="ph" />}
                       <b>{L(it)}</b>
-                      {it.model3d && <Badge tone="ok">3D</Badge>}
                       <span className="mute small">{it.id}</span>
                       <span>{money(it.price)}</span>
                       {!it.recipe?.length && <Badge tone="warn">{t('noRecipe')}</Badge>}
                     </button>
-                    {open === it.id && <ItemForm item={it} ingredients={ingredients} ingName={ingName}
+                    {open === it.id && <ItemForm item={it} groups={c.descGroups ?? []} ingredients={ingredients} ingName={ingName}
                       onChange={fn => editItem(c.id, it.id, fn)}
                       onUpload={file => { void upload(c.id, it.id, file) }}
                       onRemove={() => edit(m => { const cat = m.categories.find(x => x.id === c.id)!; cat.items = cat.items.filter(x => x.id !== it.id); return m })} />}
@@ -232,8 +231,9 @@ export function MenuEditor() {
   )
 }
 
-function ItemForm({ item, ingredients, ingName, onChange, onUpload, onRemove }: {
+function ItemForm({ item, groups, ingredients, ingName, onChange, onUpload, onRemove }: {
   item: MenuItem
+  groups: DescGroup[]
   ingredients: Ingredient[]
   ingName: (id: string) => string
   onChange: (fn: (it: MenuItem) => void) => void
@@ -262,7 +262,23 @@ function ItemForm({ item, ingredients, ingName, onChange, onUpload, onRemove }: 
         <label className="field"><span>{t('calories')}</span><input className="input" dir="ltr" value={item.calories ?? ''} onChange={e => onChange(it => { it.calories = e.target.value || undefined })} /></label>
       </div>
 
-      <Model3DEditor item={item} onChange={onChange} />
+      <fieldset className="desc-parts"><legend>{t('descParts')}</legend>
+        {groups.length ? <>
+          <p className="mute small">{t('descPartsHint')}</p>
+          {groups.map(g => (
+            <div key={g.id} className="dp-row">
+              <span className="dp-k"><i aria-hidden="true">{descIcon(g.id)}</i>{L(g)}</span>
+              <WordsInput words={item.parts?.find(p => p.g === g.id)?.list ?? []} onChange={list => onChange(it => {
+                const rest = (it.parts ?? []).filter(p => p.g !== g.id)
+                const next = list.length ? [...rest, { g: g.id, list }] : rest
+                // kept in the section's order, so the guest reads them the way the owner listed the kinds
+                next.sort((a, b) => groups.findIndex(x => x.id === a.g) - groups.findIndex(x => x.id === b.g))
+                if (next.length) it.parts = next; else delete it.parts
+              })} />
+            </div>
+          ))}
+        </> : <p className="mute small">{t('descPartsNone')}</p>}
+      </fieldset>
 
       <fieldset><legend>{t('contains')}</legend>
         {ALLERGENS.map(a => <label key={a.id} className="check"><input type="checkbox" checked={item.al.includes(a.id)} onChange={() => toggle('al', a.id)} />{L(a)}</label>)}
@@ -308,6 +324,58 @@ function ItemForm({ item, ingredients, ingName, onChange, onUpload, onRemove }: 
       </fieldset>
 
       <button className="btn sm danger" type="button" onClick={onRemove}>{t('removeItem')}</button>
+    </div>
+  )
+}
+
+/** The kinds a section's items are described by: ready ones a tap away, and the owner's own by name. */
+function DescGroupsEditor({ groups, onChange }: { groups: DescGroup[]; onChange: (list: DescGroup[]) => void }) {
+  const { t, lang } = useStore()
+  const L = (x: { ar: string; en: string }) => (lang === 'ar' ? x.ar : x.en)
+  const [name, setName] = useState('')
+  const own = groups.filter(g => !DESC_PRESETS.some(p => p.id === g.id))
+  const add = () => {
+    const v = name.trim()
+    if (!v || groups.length >= 10) return
+    onChange([...groups, { id: `k_${Date.now().toString(36)}`, ar: v, en: v }])
+    setName('')
+  }
+  return (
+    <div className="goes-with">
+      <span><b>{t('descGroups')}</b> <span className="mute small">{t('descGroupsHint')}</span></span>
+      <div className="chips">
+        {DESC_PRESETS.map(p => {
+          const on = groups.some(g => g.id === p.id)
+          return <button key={p.id} type="button" aria-pressed={on} onClick={() => onChange(on ? groups.filter(g => g.id !== p.id) : [...groups, { id: p.id, ar: p.ar, en: p.en }])}>{p.icon} {L(p)}</button>
+        })}
+        {own.map(g => <button key={g.id} type="button" aria-pressed="true" onClick={() => onChange(groups.filter(x => x.id !== g.id))}>• {L(g)} ×</button>)}
+      </div>
+      <div className="row-gap">
+        <input className="input" value={name} placeholder={t('descGroupAdd')} onChange={e => setName(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); add() } }} />
+        <button className="btn sm" type="button" disabled={!name.trim()} onClick={add}>+</button>
+      </div>
+    </div>
+  )
+}
+
+/** Words as chips: type one and press Enter or a comma; × takes it out. */
+function WordsInput({ words, onChange }: { words: string[]; onChange: (list: string[]) => void }) {
+  const { t } = useStore()
+  const [v, setV] = useState('')
+  const push = (raw: string) => {
+    const add = raw.split(/[,،\n]/).map(w => w.trim()).filter(w => w && !words.includes(w))
+    if (add.length) onChange([...words, ...add].slice(0, 15))
+    setV('')
+  }
+  return (
+    <div className="dp-words">
+      {words.map((w, n) => (
+        <span key={w} className="dp-w"><small>{n + 1}</small>{w}<button type="button" aria-label="×" onClick={() => onChange(words.filter(x => x !== w))}>×</button></span>
+      ))}
+      <input className="input" value={v} placeholder={t('descWordPh')}
+        onChange={e => { const x = e.target.value; if (/[,،]/.test(x)) push(x); else setV(x) }}
+        onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); push(v) } else if (e.key === 'Backspace' && !v && words.length) onChange(words.slice(0, -1)) }}
+        onBlur={() => { if (v.trim()) push(v) }} />
     </div>
   )
 }

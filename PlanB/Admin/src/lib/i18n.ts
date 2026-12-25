@@ -405,6 +405,13 @@ export const D = {
   moveDown: ['حرّك القسم للأسفل', 'Move the section down'],
   goesWithHint: ['الأقسام التي تُقترح على الضيف في السلة لما يطلب من هذا القسم. مثلاً القهوة مع الحلويات، والأكل مع العصائر.', 'The sections suggested in the cart when a guest orders from this one. Coffee with sweets, food with juices.'],
   goesWithNow: ['يُعرض معه الآن', 'Offered with it'],
+  descGroups: ['وصف الأصناف بأنواع', 'Describe items by kind'],
+  descGroupsHint: ['اختر الأنواع اللي بتوصف أصناف هذا القسم (مثلاً الحلويات: فواكه، مكسرات، كريمة). بعدها بكل صنف بتعبّي تحت كل نوع شو فيه، والزبون بشوفها مرتبة سطر لكل نوع.', 'Pick the kinds this section\'s items are described by (desserts: fruit, nuts, cream). Then fill in each item under each kind; the guest sees one tidy line per kind.'],
+  descGroupAdd: ['نوع جديد باسمك', 'Your own kind'],
+  descParts: ['الوصف المرتّب', 'Description by kind'],
+  descPartsHint: ['اكتب الكلمة واضغط Enter أو فاصلة. الأنواع الفارغة ما بتظهر للزبون.', 'Type a word and press Enter or a comma. Empty kinds are not shown to the guest.'],
+  descPartsNone: ['ما في أنواع لهذا القسم بعد: اخترها من بطاقة القسم فوق (وصف الأصناف بأنواع).', 'This section has no kinds yet: pick them on the section card above (Describe items by kind).'],
+  descWordPh: ['مثلاً: خس', 'e.g. lettuce'],
 
   canRemove: ['يمكن إزالته', 'Can be left out'],
 

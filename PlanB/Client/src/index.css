@@ -897,33 +897,6 @@ body:has(#intro:not(.release)) .banner, body:has(#intro:not(.release)) .avatar, 
 .al-note{ width:100%; min-height:52px; padding:0 16px; border:0; background:transparent; color:var(--ink); font:inherit; font-size:15px; box-sizing:border-box; }
 .al-note:focus{ outline:none; }
 
-/* the owner's 3D item (Admin → Menu → 3D) */
-.cm-3d-open{ display:inline-flex; align-items:center; gap:8px; align-self:flex-start; margin:0 0 10px; padding:6px 12px 6px 6px; border:2px solid var(--menu-ink, #140006); border-radius:999px; background:#fff; font:600 15px/1 'Questrial',sans-serif; color:var(--menu-ink, #140006); cursor:pointer; }
-[dir=rtl] .cm-3d-open{ padding:6px 6px 6px 12px; }
-.cm-3d-badge{ display:inline-grid; place-items:center; width:30px; height:30px; border-radius:50%; background:var(--menu-ink, #140006); color:#fff; font-size:12px; letter-spacing:.5px; }
-.cm-3d{ position:fixed; inset:0; z-index:1000; background:radial-gradient(circle at 50% 45%, #fffaf3 0%, #e9dfd2 70%, #d9ccbb 100%); animation:cm3dIn .25s ease-out; }
-@keyframes cm3dIn{ from{ opacity:0; transform:scale(.97); } to{ opacity:1; transform:none; } }
-.cm-3d-stage, .cm-3d-stage canvas{ position:absolute; inset:0; width:100%; height:100%; display:block; cursor:grab; }
-.cm-3d-flat{ position:absolute; inset:15% 10%; width:80%; height:70%; object-fit:contain; }
-.cm-3d-top{ position:absolute; top:0; left:0; right:0; display:flex; align-items:center; justify-content:space-between; gap:12px; padding:16px; pointer-events:none; }
-.cm-3d-top h2{ margin:0; font:700 22px/1.2 'Questrial',sans-serif; color:var(--menu-ink, #140006); }
-.cm-3d-x{ pointer-events:auto; flex:none; display:grid; place-items:center; width:44px; height:44px; border:0; border-radius:50%; background:var(--menu-ink, #140006); cursor:pointer; }
-.cm-3d-hint{ position:absolute; bottom:24px; left:0; right:0; margin:0; text-align:center; font:500 15px 'Questrial',sans-serif; color:#5a4a4e; pointer-events:none; }
-
-/* the item taken apart into its ingredients */
-.cm-3d-parts{ position:absolute; bottom:58px; left:0; right:0; display:grid; justify-items:center; gap:10px; padding:0 16px; pointer-events:none; }
-.cm-3d-parts ul{ display:flex; flex-wrap:wrap; justify-content:center; gap:6px; margin:0; padding:0; list-style:none; }
-.cm-3d-parts li{ padding:5px 12px; border-radius:999px; background:rgba(255,255,255,.82); color:var(--menu-ink, #140006); font:600 13px var(--f-ar); box-shadow:0 2px 8px rgba(0,0,0,.08); }
-.cm-3d-parts button{ pointer-events:auto; border:0; border-radius:999px; padding:12px 22px; background:var(--menu-ink, #140006); color:#fff; font:700 15px var(--f-ar); cursor:pointer; }
-
-/* every drink and sweet drifts gently: a slow float and a small sway, each one out of step with its neighbours.
-   `translate` and `rotate` are their own properties, so they never fight the transforms that place and fly the pictures. */
-@keyframes cmDrift{ 0%,100%{ translate:0 0; rotate:-1.2deg; } 50%{ translate:0 -7px; rotate:1.2deg; } }
-.cm-cup img, .cm-d-scale img, .cm-lv-thumb img{ animation:cmDrift 5.4s ease-in-out infinite; transform-origin:50% 90%; }
-.cm-cup:nth-child(3n+2) img, .cm-lv-item:nth-child(3n+2) .cm-lv-thumb img{ animation-delay:-1.8s; animation-duration:6.1s; }
-.cm-cup:nth-child(3n) img, .cm-lv-item:nth-child(3n) .cm-lv-thumb img{ animation-delay:-3.6s; animation-duration:4.8s; }
-.cm-d-scale img{ animation-duration:6s; }
-@media (prefers-reduced-motion:reduce){ .cm-cup img, .cm-d-scale img, .cm-lv-thumb img{ animation:none; } }
 
 /* ---------- the venue's own look (Admin → Appearance): ornament on the page, the card and the top panel ---------- */
 body{ background-image:var(--pat-page, none); }
@@ -967,3 +940,11 @@ html.preview #intro{ display:none !important; }
 .cm-cat.on{ background:var(--menu-ink, #140006); border-color:var(--menu-ink, #140006); color:#fff !important; }
 .cm-lv-cat{ list-style:none; padding:16px 6px 6px; font:700 15px/1.2 var(--f-menu, 'Montserrat','IBM Plex Sans Arabic',sans-serif); color:var(--menu-ink, #140006); scroll-margin-top:100px; }
 .cm-lv-cat + .cm-lv-item{ border-top:0 !important; }
+
+/* the item's description in parts: one row per kind the owner set for its section (vegetables, fruit, nuts…) */
+.cm-d-parts{ list-style:none; margin:14px 0 0; padding:0; display:grid; gap:8px; width:64%; max-width:340px; }
+.cm-d-parts li{ display:grid; gap:5px; padding:8px 10px; border-radius:12px; background:rgba(255,255,255,.72); box-shadow:0 1px 4px rgba(20,0,6,.06); }
+.cm-dp-k{ display:flex; align-items:center; gap:6px; font:700 13px/1.2 var(--f-menu, 'Montserrat','IBM Plex Sans Arabic',sans-serif); color:var(--menu-ink, #140006); }
+.cm-dp-k i{ font-style:normal; font-size:15px; }
+.cm-dp-v{ display:flex; flex-wrap:wrap; gap:5px; }
+.cm-dp-v b{ padding:2px 9px; border-radius:99px; background:rgba(20,0,6,.07); font:500 13px/1.6 'Questrial','IBM Plex Sans Arabic',sans-serif; color:rgba(20,0,6,.8); }

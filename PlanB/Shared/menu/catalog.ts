@@ -53,3 +53,26 @@ export const label = (list: readonly (Named & { id: string })[], id: string | un
   const x = list.find(i => i.id === id)
   return x ? x[lang] : id ?? ''
 }
+
+/**
+ * Ready kinds the owner can give a section to describe its items by, one tap each; the owner can add their own too.
+ * The ids are fixed so a kind keeps its icon whatever the owner renames it to.
+ */
+export const DESC_PRESETS: readonly (Named & { id: string; icon: string })[] = [
+  { id: 'veg', ar: 'خضار', en: 'Vegetables', icon: '🥬' },
+  { id: 'fruit', ar: 'فواكه', en: 'Fruit', icon: '🍓' },
+  { id: 'nuts', ar: 'مكسرات', en: 'Nuts', icon: '🥜' },
+  { id: 'cheese', ar: 'أجبان', en: 'Cheese', icon: '🧀' },
+  { id: 'meat', ar: 'لحوم ودجاج', en: 'Meat & chicken', icon: '🍗' },
+  { id: 'sauce', ar: 'صوصات', en: 'Sauces', icon: '🥫' },
+  { id: 'bread', ar: 'خبز وعجين', en: 'Bread & dough', icon: '🍞' },
+  { id: 'spice', ar: 'بهارات وأعشاب', en: 'Spices & herbs', icon: '🌿' },
+  { id: 'cream', ar: 'كريمة وشوكولاتة', en: 'Cream & chocolate', icon: '🍫' },
+  { id: 'beans', ar: 'البن', en: 'Coffee beans', icon: '☕' },
+  { id: 'milk', ar: 'الحليب', en: 'Milk', icon: '🥛' },
+  { id: 'flavor', ar: 'النكهات', en: 'Flavours', icon: '✨' },
+  { id: 'topping', ar: 'الإضافات', en: 'Toppings', icon: '➕' }
+]
+
+/** The icon of a kind: a ready kind's own, a dot for the owner's. */
+export const descIcon = (id: string) => DESC_PRESETS.find(p => p.id === id)?.icon ?? '•'

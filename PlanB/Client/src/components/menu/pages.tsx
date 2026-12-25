@@ -6,7 +6,6 @@ import { PagedWheel } from './wheel';
 import { allergyConflicts, unitPrice } from '@shared/menu/logic.ts';
 import { baseSize, euro, itemDesc, itemName, itemsOf, sizeScale } from './model';
 import type { CartView } from './cart';
-import { View3D } from './view3d';
 import type { Kind, Size, Stage, View } from './model';
 
 /* The coffee-master screens. Every number below is the Flutter original's
@@ -377,8 +376,6 @@ export const DetailsPage: React.FC<{
   const autoOut = (item.recipe ?? []).filter(r => r.removable && dislikes.includes(r.ing)).map(r => r.ing);
   const [without, setWithout] = useState<string[]>(autoOut);
   const [extra, setExtra] = useState<string[]>([]);
-  const [show3d, setShow3d] = useState(false);
-  const close3d = React.useCallback(() => setShow3d(false), []);
   const { W, Hs, H } = stage;
   const half = Hs / 2;
   const sizes = item.sizes ?? [];
@@ -397,7 +394,19 @@ export const DetailsPage: React.FC<{
 
       <div className="cm-d-col">
         <h1 className="cm-title" dir="auto" data-hero={`${kind}_${it.id}_name`} style={{ width: W * 0.6 }}>{itemName(kind, index, ar)}</h1>
-        <p className="cm-d-desc" dir="auto">{itemDesc(kind, index, ar)}</p>
+        {it.parts.length > 0 ? (
+          <>
+            {(ar ? item.dAr : item.dEn) && <p className="cm-d-desc" dir="auto">{ar ? item.dAr : item.dEn}</p>}
+            <ul className="cm-d-parts" dir={ar ? 'rtl' : 'ltr'}>
+              {it.parts.map(p => (
+                <li key={p.g}>
+                  <span className="cm-dp-k"><i aria-hidden="true">{p.icon}</i>{ar ? p.ar : p.en}</span>
+                  <span className="cm-dp-v">{p.list.map((w, n) => <b key={n} dir="auto">{w}</b>)}</span>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : <p className="cm-d-desc" dir="auto">{itemDesc(kind, index, ar)}</p>}
         {hit.contains.length > 0 && <p className="cm-warn" role="alert" dir="auto">⚠ {ar ? 'يحتوي على ما عندك حساسية منه: ' : 'Contains what you are allergic to: '}{hit.contains.map(allergenName).join(sep)}</p>}
         {hit.may.length > 0 && <p className="cm-warn may" role="alert" dir="auto">⚠ {ar ? 'يُحضَّر على نفس السطح مع: ' : 'Prepared on the same surface as: '}{hit.may.map(allergenName).join(sep)}</p>}
         {autoOut.length > 0 && <p className="cm-parts cm-auto" dir="auto">✓ {ar ? 'أزلنا ' : 'We left out '}{autoOut.map(ingName).join(sep)}{ar ? ' حسب تفضيلاتك' : ' (your preferences)'}</p>}
@@ -451,11 +460,6 @@ export const DetailsPage: React.FC<{
             ))}
           </div>
         )}
-        {item.model3d && (
-          <button type="button" className="cm-3d-open" dir={ar ? 'rtl' : 'ltr'} onClick={() => setShow3d(true)}>
-            <span className="cm-3d-badge">3D</span>{ar ? 'شوفه 3D ولفّه' : 'See it in 3D'}
-          </button>
-        )}
         <button type="button" className="cm-btn cm-add" onClick={() => onAdd({ size: isCoffee ? size : undefined, milk: milk || undefined, without, extra })}>
           <span>{ar ? 'أضف إلى السلة' : 'Add to cart'}</span>
           <IconChevrons />
@@ -467,7 +471,6 @@ export const DetailsPage: React.FC<{
           <img data-hero={`${kind}_${it.id}`} data-w={it.w} data-h={it.h} src={it.image} alt="" draggable={false} />
         </div>
       </div>
-      {show3d && item.model3d && <View3D model={item.model3d} name={itemName(kind, index, ar)} ar={ar} onClose={close3d} />}
     </div>
   );
 };

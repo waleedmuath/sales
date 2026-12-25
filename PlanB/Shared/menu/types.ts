@@ -51,28 +51,17 @@ export interface MenuItem extends Named {
   milk?: boolean
   /** what one serving is made of; empty until the owner enters it */
   recipe?: RecipeLine[]
-  /** the item in 3D, made by the owner from one photo (Admin → Menu → 3D) */
-  model3d?: Model3D
   /** what the owner offers with it (item ids, in the owner's order): a coffee → a dessert, a pizza → a salad */
   goesWith?: string[]
+  /** the description in parts, one line per kind of its section (vegetables: lettuce, tomato · nuts: walnut) */
+  parts?: DescPart[]
 }
 
-/**
- * One photo of the item with its background cut away (a PNG/WebP with transparency, in R2), and how it
- * was taken: 'cup' from the side (spun into a round body), 'plate' from above (raised into a relief).
- * Or 'glb': a real model file built in Admin from 1–4 phone photos taken around the item.
- */
-export interface Model3D {
-  src: string
-  kind: 'cup' | 'plate' | 'glb'
-  /** how high the relief of a plate rises, 0.1–0.8 */
-  depth?: number
-  /** what the item is made of: a cut-out picture and a name each. The guest takes the item apart to see them */
-  layers?: Model3DLayer[]
-}
+/** One kind of ingredient a section's items are described by, chosen by the owner per section: vegetables, fruit, nuts… */
+export interface DescGroup extends Named { id: string }
 
-export interface Model3DLayer { src: string; ar: string; en: string }
-export const MAX_LAYERS = 8
+/** What an item has of one kind, in the owner's own words: { g: 'veg', list: ['خس', 'بندورة'] } */
+export interface DescPart { g: string; list: string[] }
 
 export type CategoryKind = 'drink' | 'food'
 
@@ -84,6 +73,8 @@ export interface MenuCategory extends Named {
   items: MenuItem[]
   /** the owner's pairing: the sections offered to a guest who orders from this one (coffee → sweets, food → juices) */
   goesWith?: string[]
+  /** the kinds the owner describes this section's items by (desserts: fruit, nuts, cream; coffee: beans, milk, flavour) */
+  descGroups?: DescGroup[]
 }
 
 export interface Station extends Named { id: string }

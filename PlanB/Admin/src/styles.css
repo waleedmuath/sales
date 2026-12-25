@@ -567,3 +567,14 @@ details.adv[open] summary::after { content: "−"; }
 .lv-bar.warn i { background: var(--warn); } .lv-bar.bad i { background: var(--danger); }
 .goes-with { display: grid; gap: 6px; margin-block: 8px; }
 .goes-with .chips button { padding: 6px 12px; font-size: 14px; }
+
+/* the item's description by kind (2026-12-25) */
+.desc-parts .dp-row { display: grid; grid-template-columns: minmax(110px, 160px) 1fr; gap: 10px; align-items: start; padding: 8px 0; border-bottom: 1px solid var(--sep-2); }
+.desc-parts .dp-k { display: flex; gap: 6px; align-items: center; font-weight: 600; padding-top: 8px; }
+.desc-parts .dp-k i { font-style: normal; }
+.dp-words { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.dp-words .input { flex: 1; min-width: 120px; }
+.dp-w { display: inline-flex; align-items: center; gap: 6px; padding: 4px 6px 4px 10px; border-radius: 99px; background: var(--fill); font-size: 14px; }
+.dp-w small { color: var(--ink-2, #777); font-variant-numeric: tabular-nums; }
+.dp-w button { border: 0; background: transparent; cursor: pointer; font-size: 16px; line-height: 1; padding: 0 4px; color: inherit; }
+@media (max-width: 560px) { .desc-parts .dp-row { grid-template-columns: 1fr; } }
