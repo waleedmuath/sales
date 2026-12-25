@@ -1,0 +1,320 @@
+{
+ "signature": {
+  "descGroups": [
+   {
+    "id": "beans",
+    "ar": "البن",
+    "en": "Coffee beans"
+   },
+   {
+    "id": "milk",
+    "ar": "الحليب",
+    "en": "Milk"
+   },
+   {
+    "id": "flavor",
+    "ar": "النكهات",
+    "en": "Flavours"
+   }
+  ],
+  "parts": {
+   "almarsam_latte": [
+    {
+     "g": "beans",
+     "list": [
+      "إسبريسو"
+     ]
+    },
+    {
+     "g": "milk",
+     "list": [
+      "حليب"
+     ]
+    },
+    {
+     "g": "flavor",
+     "list": [
+      "صوص خاص"
+     ]
+    }
+   ],
+   "rose_latte": [
+    {
+     "g": "beans",
+     "list": [
+      "إسبريسو"
+     ]
+    },
+    {
+     "g": "milk",
+     "list": [
+      "حليب"
+     ]
+    },
+    {
+     "g": "flavor",
+     "list": [
+      "ماء الورد"
+     ]
+    }
+   ],
+   "pistachio_latte": [
+    {
+     "g": "beans",
+     "list": [
+      "إسبريسو"
+     ]
+    },
+    {
+     "g": "milk",
+     "list": [
+      "حليب"
+     ]
+    },
+    {
+     "g": "flavor",
+     "list": [
+      "صوص فستق حلبي"
+     ]
+    }
+   ],
+   "caramel_cinnamon": [
+    {
+     "g": "beans",
+     "list": [
+      "إسبريسو"
+     ]
+    },
+    {
+     "g": "milk",
+     "list": [
+      "حليب"
+     ]
+    },
+    {
+     "g": "flavor",
+     "list": [
+      "قرفة",
+      "كراميل"
+     ]
+    }
+   ],
+   "v60": [
+    {
+     "g": "beans",
+     "list": [
+      "قهوة مختصة"
+     ]
+    }
+   ],
+   "karak": [
+    {
+     "g": "milk",
+     "list": [
+      "حليب"
+     ]
+    },
+    {
+     "g": "flavor",
+     "list": [
+      "شاي",
+      "هيل"
+     ]
+    }
+   ]
+  }
+ },
+ "food": {
+  "descGroups": [
+   {
+    "id": "bread",
+    "ar": "خبز وعجين",
+    "en": "Bread & dough"
+   },
+   {
+    "id": "veg",
+    "ar": "خضار",
+    "en": "Vegetables"
+   },
+   {
+    "id": "fruit",
+    "ar": "فواكه",
+    "en": "Fruit"
+   },
+   {
+    "id": "cheese",
+    "ar": "أجبان",
+    "en": "Cheese"
+   },
+   {
+    "id": "meat",
+    "ar": "لحوم ودجاج",
+    "en": "Meat & chicken"
+   },
+   {
+    "id": "sauce",
+    "ar": "صوصات",
+    "en": "Sauces"
+   }
+  ],
+  "parts": {
+   "pepperoni_pizza": [
+    {
+     "g": "bread",
+     "list": [
+      "عجينة رقيقة"
+     ]
+    },
+    {
+     "g": "cheese",
+     "list": [
+      "موزاريلا"
+     ]
+    },
+    {
+     "g": "meat",
+     "list": [
+      "بيبروني"
+     ]
+    },
+    {
+     "g": "sauce",
+     "list": [
+      "صلصة طماطم"
+     ]
+    }
+   ],
+   "chicken_sandwich": [
+    {
+     "g": "bread",
+     "list": [
+      "خبز بريوش"
+     ]
+    },
+    {
+     "g": "veg",
+     "list": [
+      "بطاطا"
+     ]
+    },
+    {
+     "g": "meat",
+     "list": [
+      "دجاج مشوي"
+     ]
+    },
+    {
+     "g": "sauce",
+     "list": [
+      "صوص"
+     ]
+    }
+   ],
+   "pesto_pasta": [
+    {
+     "g": "bread",
+     "list": [
+      "سباغيتي"
+     ]
+    },
+    {
+     "g": "cheese",
+     "list": [
+      "بارميزان"
+     ]
+    },
+    {
+     "g": "sauce",
+     "list": [
+      "بيستو"
+     ]
+    }
+   ],
+   "halloumi_salad": [
+    {
+     "g": "veg",
+     "list": [
+      "سبانخ"
+     ]
+    },
+    {
+     "g": "fruit",
+     "list": [
+      "فراولة"
+     ]
+    },
+    {
+     "g": "cheese",
+     "list": [
+      "حلوم مشوي"
+     ]
+    }
+   ],
+   "fries": [
+    {
+     "g": "veg",
+     "list": [
+      "بطاطا"
+     ]
+    },
+    {
+     "g": "sauce",
+     "list": [
+      "كاتشب"
+     ]
+    }
+   ]
+  }
+ },
+ "sweets": {
+  "descGroups": [
+   {
+    "id": "bread",
+    "ar": "خبز وعجين",
+    "en": "Bread & dough"
+   },
+   {
+    "id": "cheese",
+    "ar": "أجبان",
+    "en": "Cheese"
+   },
+   {
+    "id": "cream",
+    "ar": "كريمة وشوكولاتة",
+    "en": "Cream & chocolate"
+   }
+  ],
+  "parts": {
+   "cheesecake": [
+    {
+     "g": "bread",
+     "list": [
+      "قاعدة بسكويت"
+     ]
+    },
+    {
+     "g": "cheese",
+     "list": [
+      "جبنة كريمية"
+     ]
+    }
+   ],
+   "brownie": [
+    {
+     "g": "cream",
+     "list": [
+      "شوكولاتة"
+     ]
+    }
+   ],
+   "cookie": [
+    {
+     "g": "cream",
+     "list": [
+      "قطع شوكولاتة"
+     ]
+    }
+   ]
+  }
+ }
+}

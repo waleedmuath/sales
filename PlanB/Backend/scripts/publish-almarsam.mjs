@@ -133,9 +133,10 @@ if (fresh || reseed) {
 }
 
 // 5a. pairings by section (coffee → sweets, food → cold drinks) into the menu already there, keeping the owner's edits:
-// a section the owner has not paired yet gets Almarsam's pairing, and the old item-by-item pairings are dropped
+// a section the owner has not paired yet gets Almarsam's pairing, and the old item-by-item pairings are dropped.
+// The same for descriptions by kind (dev/almarsam-desc.json): only sections and items the owner has not described yet.
 if (!fresh && !reseed) {
-  step('Menu pairings by section')
+  step('Menu pairings and descriptions by section')
   const PAIRS = { signature: ['sweets'], hot: ['sweets'], cold: ['sweets'], food: ['cold'] }
   const cur = run(`${W} d1 execute ${DB} --remote -c ${CONFIG} --json --command "SELECT data, rev FROM menu WHERE id = 1"`)
   let row = null
@@ -145,10 +146,18 @@ if (!fresh && !reseed) {
     const menu = JSON.parse(row.data)
     const ids = new Set(menu.categories.map(c => c.id))
     let changed = false
+    const DESC = JSON.parse(readFileSync(join(backend, 'dev', 'almarsam-desc.json'), 'utf8'))
     for (const c of menu.categories) {
       for (const it of c.items) if (it.goesWith) { delete it.goesWith; changed = true }
+      for (const it of c.items) if (it.model3d) { delete it.model3d; changed = true }
       const want = (PAIRS[c.id] ?? []).filter(g => ids.has(g))
       if (!c.goesWith && want.length) { c.goesWith = want; changed = true }
+      const d = DESC[c.id]
+      if (d && !c.descGroups) {
+        c.descGroups = d.descGroups
+        for (const it of c.items) if (!it.parts && d.parts[it.id]) it.parts = d.parts[it.id]
+        changed = true
+      }
     }
     if (!changed) console.log('already set')
     else {
