@@ -2,10 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { DEFAULT_BRAND } from '../../Shared/brand/types.ts'
 import { passColors, solidPng } from '../src/wallet/images.ts'
-import { PASS } from '../../Digital Loyalty Card/pass.config.ts'
 
-test('the demo venue keeps its black and gold pass; a venue of its own gets its card colour', () => {
-  assert.deepEqual(passColors(DEFAULT_BRAND), { ...PASS.colors })
+test('every venue gets its own card colour; the old demo venue\'s black and gold art is not used for anyone', () => {
+  assert.equal(passColors({ ...DEFAULT_BRAND, cardColor: '#1F5F8B' }).background, '#1F5F8B')
   const own = { ...DEFAULT_BRAND, nameEn: 'Olive House', nameAr: 'بيت الزيتون' }
   assert.equal(passColors({ ...own, cardColor: '#1F5F8B' }).background, '#1F5F8B')
   assert.equal(passColors({ ...own, cardColor: '#1F5F8B' }).foreground, '#FFFFFF', 'light writing on a dark colour')

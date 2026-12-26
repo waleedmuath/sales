@@ -8,6 +8,7 @@ import type { LineChoice } from '@shared/menu/logic.ts';
 import type { PairModel } from '@shared/menu/suggest.ts';
 import { CART_KEY, PREVIEW, setBrand } from '../constants/cafe';
 import { DEFAULT_BRAND, sanitizeBrand, type Brand } from '@shared/brand/types.ts';
+import { bootBrand } from '@shared/brand/boot.ts';
 import { api, ApiError, getToken, setToken } from '../services/api';
 import { storage } from '../services/storage';
 import type { UserProfile } from '../types';
@@ -96,7 +97,8 @@ const DEFAULT_CONFIG: PublicConfig = {
   ],
   tables: Array.from({ length: 10 }, (_, i) => ({ id: String(i + 1).padStart(2, '0'), seats: i < 4 ? 2 : i < 8 ? 4 : 6 })),
   settings: { currency: 'JOD', taxRate: 0.16, openHour: 7, closeHour: 24, tz: 'Asia/Amman' },
-  brand: DEFAULT_BRAND,
+  // the brand baked into this venue's build (or the platform's), never another venue's name
+  brand: bootBrand(),
   presence: { locate: false, radius: 100, minutes: 120 },
   sms: true,
   wallet: { apple: false, google: false }

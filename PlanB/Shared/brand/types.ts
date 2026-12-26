@@ -71,25 +71,17 @@ export const CARD_STYLES = ['gradient', 'solid', 'dark'] as const
 export type CardStyle = (typeof CARD_STYLES)[number]
 
 export const DEFAULT_BRAND: Brand = {
-  nameAr: 'بن معروف',
-  nameEn: 'Marouf Coffee',
-  shortAr: 'معروف',
-  shortEn: 'Marouf',
-  taglineAr: 'قهوة فاخرة، مخبوزات وشوكولاتة',
-  taglineEn: 'Premium coffee, bakery and chocolate',
-  domain: 'maroufcoffee.com',
-  links: {
-    website: 'https://maroufcoffee.com/',
-    review: 'https://www.google.com/maps/search/?api=1&query=Marouf%20Coffee',
-    menu: 'https://maroufcoffee.com/menu-cafe/',
-    findUs: 'https://maroufcoffee.com/find-us/',
-    instagram: 'https://www.instagram.com/maroufcoffeeofficial/',
-    facebook: 'https://www.facebook.com/MaroufCoffee',
-    x: 'https://twitter.com/maroufcoffee',
-    youtube: 'https://www.youtube.com/@MaroufOfficial'
-  },
-  wifiSsid: 'Marouf Coffee - Guest',
-  wifiPassword: 'marouf@free',
+  // a venue that has not set its own name yet shows the platform's (the owner sets theirs in Admin → Appearance)
+  nameAr: 'سلس',
+  nameEn: 'Salas',
+  shortAr: 'سلس',
+  shortEn: 'Salas',
+  taglineAr: 'اطلب من طاولتك',
+  taglineEn: 'Order from your table',
+  domain: '',
+  links: { website: '', review: '', menu: '', findUs: '', instagram: '', facebook: '', x: '', youtube: '' },
+  wifiSsid: 'Guest Wi-Fi',
+  wifiPassword: '',
   wifi: true,
   kind: 'cafe',
   accent: '',
@@ -160,7 +152,8 @@ export function brandText(text: string, b: Brand, lang: 'ar' | 'en'): string {
 }
 
 /** True when the venue is no longer the demo one, so its name is written out instead of the demo wordmark picture. */
-export const customBrand = (b: Brand) => !!b.logo || b.nameEn !== DEFAULT_BRAND.nameEn || b.nameAr !== DEFAULT_BRAND.nameAr
+// every venue is its own now: the demo venue's (Marouf's) emblem, film, watermark and wallet art are never shown in its place
+export const customBrand = (b: Brand) => !!b
 
 /** The letter that stands for a venue with no logo yet: the first of its short Arabic name (past "ال"), else of its English one. */
 export function brandInitial(b: Brand): string {

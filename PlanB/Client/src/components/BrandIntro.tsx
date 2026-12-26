@@ -6,7 +6,9 @@ export const BrandIntro: React.FC<{ onComplete: () => void; onLogoAppeared?: () 
   const ref = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const root = document.documentElement;
-    if ((window as unknown as { __salasSkipIntro?: boolean }).__salasSkipIntro || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { root.classList.add('intro-done'); onLogoAppeared?.(); onComplete(); return; }
+    // the opening film belongs to the venue whose build baked its brand in (public/intro.html); any other venue opens straight on its page
+    const baked = !!(import.meta as { env?: Record<string, string | undefined> }).env?.VITE_BOOT_BRAND;
+    if (!baked || (window as unknown as { __salasSkipIntro?: boolean }).__salasSkipIntro || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { root.classList.add('intro-done'); onLogoAppeared?.(); onComplete(); return; }
     root.classList.add('intro-lock');
     let over = false;
     const done = () => {
