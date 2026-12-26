@@ -65,6 +65,8 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
   const [ar, setAr] = useState(isAr);
   const [takeaway, setTakeaway] = useState(!tableNumber);
   const [sending, setSending] = useState(false);
+  // "do you confirm the order?": the guest sees exactly what goes before it is sent
+  const [confirming, setConfirming] = useState(false);
   const [useReward, setUseReward] = useState(false);
   // the menu for this visit: what this branch has, less what the guest asked to hide
   const [ready, setReady] = useState(() => {
@@ -409,21 +411,29 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
   const taxRate = server.config?.settings.taxRate ?? 0;
   const tax = Math.round(cartView.subtotal * taxRate * 10) / 1000;
 
-  /** Sends the cart: only a signed-in guest orders, so the order, the stamp and the pager are theirs. */
+  /** Asks "do you confirm the order?" first: only a signed-in guest at their table gets that far. */
   const checkout = async () => {
-    if (sending) return;
+    if (sending || !cartView.lines.length) return;
     if (!signedIn) {
       showToast(ar ? 'سجّل برقم جوالك لإتمام الطلب، سلتك محفوظة' : 'Sign in with your phone to order; your cart is kept');
       openSheet('login', { from: 'menu' });
       return;
     }
+    // not at the table (yet, or any more): confirm that first, and only then show the order to confirm
+    if (server.presence !== 'ok') {
+      setSending(true);
+      const p = await server.join().finally(() => setSending(false));
+      if (p !== 'ok') { showToast(tr(`pres_${p}`)); return; }
+    }
+    setConfirming(true);
+  };
+
+  /** Sends the cart: only a signed-in guest orders, so the order, the stamp and the pager are theirs. */
+  const send = async () => {
+    if (sending) return;
+    setConfirming(false);
     setSending(true);
     try {
-      // not at the table (yet, or any more): confirm that first, and only then send
-      if (server.presence !== 'ok') {
-        const p = await server.join();
-        if (p !== 'ok') { showToast(tr(`pres_${p}`)); return; }
-      }
       openReceipt(await server.placeOrder({ takeaway, reward: useReward && (server.card?.rewards ?? 0) > 0 }));
       // the pager can ring even when the app is in the background
       try { if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission(); } catch { /* not offered */ }
@@ -444,6 +454,8 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
         : err?.status === 409 ? (ar ? 'المقهى لا يستقبل طلبات الآن' : 'The café is not taking orders right now')
         : err?.status === 403 && err.body.error === 'scan table' ? tr('pres_ended')
         : err?.status === 403 && err.body.error === 'blocked' ? tr('pres_blocked')
+        : err?.status === 403 && err.body.error === 'wait waiter' ? tr('pres_wait')
+        : err?.status === 403 && err.body.error === 'refused by table' ? tr('pres_refused')
         : err?.status === 403 && err.body.error === 'too far' ? tr('pres_far')
         : err?.status === 403 && err.body.error === 'location required' ? tr('pres_locate')
         : err?.status === 429 && err.body.error === 'unpaid orders' ? tr('unpaidMax')
@@ -642,6 +654,30 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
         <div className="cm-flights" ref={flightsRef} aria-hidden="true" />
       </div>
 
+      {confirming && (
+        <div className="tq" role="alertdialog" aria-modal="true" aria-labelledby="cf-h" onClick={e => { if (e.target === e.currentTarget) setConfirming(false); }}>
+          <div className="tq-card">
+            <p className="tq-kicker">{takeaway || !tableNumber ? (ar ? 'سفري' : 'Take away') : (ar ? `طاولة ${tableNumber}` : `Table ${tableNumber}`)}</p>
+            <h2 id="cf-h" className="tq-h">{ar ? 'بتحبوا تأكدوا الطلب؟' : 'Confirm your order?'}</h2>
+            <p className="tq-from">{ar ? 'هاد اللي رح ينبعت بالضبط:' : 'This is exactly what will be sent:'}</p>
+            <ul className="tq-lines">
+              {cartView.lines.map((l, i) => (
+                <li key={i}>
+                  <b dir="ltr">{l.qty}×</b>
+                  <span dir="auto">{l.name}{l.mods.length ? <small>{l.mods.join(ar ? '، ' : ', ')}</small> : null}</span>
+                </li>
+              ))}
+            </ul>
+            {tax > 0 && <p className="tq-note">{ar ? 'الضريبة' : 'Tax'}: {euro(tax)}</p>}
+            <p className="tq-total"><span>{ar ? 'المجموع' : 'Total'}</span><b dir="ltr">{euro(Math.round((cartView.subtotal + tax) * 1000) / 1000)}</b></p>
+            <div className="tq-btns">
+              <button type="button" className="tq-btn yes" disabled={sending} onClick={() => { void send(); }}>{ar ? 'أكّد وابعت' : 'Confirm and send'}</button>
+              <button type="button" className="tq-btn no" onClick={() => setConfirming(false)}>{ar ? 'عدّل' : 'Edit'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {rc && (
         <div className="cm-rc" ref={receiptElRef} role="dialog" aria-modal="true" aria-label={ar ? 'الفاتورة' : 'Receipt'}>
           <div className="cm-rc-barrier" />
@@ -671,6 +707,7 @@ export const MenuSheet: React.FC<{ closing?: boolean }> = ({ closing = false }) 
                 {rcTax > 0 && <div className="cm-rc-row"><span>{ar ? 'الضريبة' : 'Tax'}</span><b>{euro(rcTax)}</b></div>}
                 <hr />
                 <div className="cm-rc-row cm-rc-total"><span>{ar ? 'الإجمالي' : 'Total'}</span><b>{euro(rcOrder?.total ?? 0)}</b></div>
+                {rcOrder?.vouch === 'ask' && <p className="cm-rc-sub">{tr('ask_waiting')}</p>}
                 <p className="cm-rc-sub">{rcOrder?.paid ? '' : rcOrder?.table === 'counter' ? (ar ? 'الدفع عند الكاشير' : 'Pay at the till') : (ar ? `النادل سيأتي إلى طاولتك ${rcOrder?.table} ليحصّل الدفع` : `The waiter will come to your table ${rcOrder?.table} to collect payment`)}</p>
                 <div className="cm-grow" />
                 <p className="cm-rc-date">{ar ? 'التاريخ' : 'Date'}: {rc.date}</p>

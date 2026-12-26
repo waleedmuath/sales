@@ -8,12 +8,15 @@ const order = (app: Awaited<ReturnType<typeof createApp>>, token: string, id: st
 const event = (app: Awaited<ReturnType<typeof createApp>>, token: string, type: string, payload: Record<string, unknown>) =>
   app.call('POST', '/api/events', { token, body: { type, payload } })
 
-test('a table link without its key, or with a wrong one, opens nothing', async () => {
+test('the printed link (no key) or a wrong key waits for the waiter; the staff link seats at once', async () => {
   const app = await createApp()
   const guest = await app.signIn()
-  assert.equal((await app.call('POST', '/api/table/join', { token: guest, body: { b: 'test', t: '05' } })).body.error, 'old link')
-  assert.equal((await app.join(guest, '05', { k: 'deadbeef' })).body.error, 'old link')
-  assert.equal((await app.join(guest)).status, 200)
+  const plain = await app.call('POST', '/api/table/join', { token: guest, body: { b: 'test', t: '05' } })
+  assert.equal(plain.status, 200)
+  assert.equal(plain.body.state, 'seat')
+  assert.equal((await order(app, guest, 'order-l000')).body.error, 'wait waiter')
+  assert.equal((await app.join(guest, '05', { k: 'deadbeef' })).body.state, 'seat')
+  assert.equal((await app.join(guest)).body.state, 'ok')
 })
 
 test('within one visit the guest leaves, comes back on the same link and orders onto the same check', async () => {
@@ -41,12 +44,14 @@ test('paying the whole check ends the visit: the old link is refused until the s
 
   assert.equal(app.linkKey('05'), undefined, 'the table is closed')
   assert.equal((await order(app, guest, 'order-l011')).body.error, 'scan table')
-  assert.equal((await app.join(guest, '05', { k })).body.error, 'table closed')
+  assert.equal((await app.join(guest, '05', { k })).body.state, 'seat', 'a closed table waits for the waiter')
+  assert.equal((await order(app, guest, 'order-l011')).body.error, 'wait waiter')
 
   const opened = await event(app, screen, 'table.open', { table: '05' })
   assert.equal(opened.status, 200)
   assert.notEqual(opened.body.key, k)
-  assert.equal((await app.join(guest, '05', { k })).body.error, 'old link', 'the link of the last visit stays dead')
+  // opening the table let in the phone that was waiting
+  assert.equal((await app.join(guest, '05', { k })).body.state, 'ok')
   assert.equal((await app.join(guest, '05', { k: opened.body.key })).status, 200)
   assert.equal((await order(app, guest, 'order-l012')).status, 200)
 
@@ -75,7 +80,7 @@ test('six hours with nothing at the table close it by itself', async () => {
   app.db.raw.prepare(`UPDATE table_sessions SET expires = ? WHERE table_id = '05'`).run(past)
   app.db.raw.prepare(`UPDATE branch_tables SET last_seen = ? WHERE id = '05'`).run(past)
   assert.equal((await order(app, guest, 'order-l030')).body.error, 'scan table')
-  assert.equal((await app.join(guest, '05', { k })).body.error, 'table closed')
+  assert.equal((await app.join(guest, '05', { k })).body.state, 'seat', 'closed: a new visit, the waiter lets the phone in')
 })
 
 test('after an hour away the guest\'s session renews by itself on the same link while the table is open', async () => {

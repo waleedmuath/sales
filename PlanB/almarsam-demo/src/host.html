@@ -57,7 +57,7 @@ const VIEWS = {
   staff: { label: 'كل شاشات الموظفين', src: 'staff.html#/' },
   staffhome: { label: 'شاشة الزبون عند الكاشير', src: 'staff.html#/display', hidden: true }
 }
-// the guest's link carries the table's key, which changes after every closed check (see the waiter's screen)
+// the guest's link is the table's printed QR: branch and table, no key. The waiter lets the first phone in; later phones are confirmed by the table
 const CLIENT_BASE = VIEWS.client.src
 const qs = new URLSearchParams(location.search)
 if (SOLO === 'client' && qs.get('t')) VIEWS.client.src = CLIENT_BASE.replace(/b=[^&]*&t=\d+/, 'b=' + encodeURIComponent(qs.get('b') || 'test') + '&t=' + qs.get('t')) + (qs.get('k') ? '&k=' + encodeURIComponent(qs.get('k')) : '')
@@ -68,12 +68,12 @@ async function tableKey() {
     const j = await r.json(); return (j.tables.find(x => x.table === '05') || {}).key || null
   } catch (e) { return null }
 }
-function clientSrc(k) { return CLIENT_BASE + (k ? '&k=' + k : '') }
+function clientSrc() { return CLIENT_BASE }
 async function syncKey() {
   if (SOLO === 'client' && qs.get('t')) return
   liveKey = await tableKey()
-  const a = document.querySelector('[data-pane=client] h2 a'); if (a) a.href = 'customer.html?b=test&t=05' + (liveKey ? '&k=' + liveKey : '')
-  const nb = document.getElementById('newLink'); if (nb) nb.hidden = !liveKey || liveKey === paneKey
+  const a = document.querySelector('[data-pane=client] h2 a'); if (a) a.href = 'customer.html?b=test&t=05'
+  const nb = document.getElementById('newLink'); if (nb) nb.hidden = true
 }
 SALAS.introPlaying = !SOLO
 if (SOLO) { document.body.classList.add('solo-mode'); document.getElementById('intro').remove() }
@@ -85,7 +85,7 @@ function pane(k, cls) {
   const client = k === 'client' && !SOLO
   if (client) paneKey = liveKey
   const src = client ? clientSrc(liveKey) : v.src
-  const href = client ? 'customer.html?b=test&t=05' + (liveKey ? '&k=' + liveKey : '') : PAGES[k]
+  const href = client ? 'customer.html?b=test&t=05' : PAGES[k]
   const fresh = client ? `<button id="newLink" class="newlink" hidden onclick="reloadClient()" title="الطاولة انفتحت لزبائن جدد: افتح رابطها الجديد">رابط القعدة الجديدة ↻</button>` : ''
   return `<section class="pane ${cls || ''} ${v.phone ? 'phone' : ''}" data-pane="${k}"><h2>${v.label}${fresh}${href ? `<a href="${href}" target="_blank" rel="noopener">افتح لحاله ↗</a>` : ''}</h2><iframe src="${src}" title="${v.label}" allow="clipboard-write"></iframe></section>`
 }

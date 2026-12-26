@@ -13,3 +13,8 @@ Branch `feature/almarsam` = the unified Salas (PlanB) + everything made for Alma
 
 Included features: Almarsam brand/menu/logo intro, table links that die after each closed check (migration 0010, waiter
 "open table"), owner pairings "ما يُعرض معه" (MenuItem.goesWith), plate photos sized for the menu.
+
+Table trust (2026-12-26, migration 0011): one printed QR / NFC sticker per table (branch + table, no key). The first phone at a
+table waits until the waiter taps "اه، في حدا قاعد"; a phone that joins an open table can order, but each order waits until a
+phone already seated says "اه، منّا" (or 2 minutes pass and the cashier decides). "لا، مش منّا" cancels it and that phone
+orders nothing more this visit. Every order shows "بتحبوا تأكدوا الطلب؟" before it is sent. Demo IndexedDB is now almarsam-salas-v5.

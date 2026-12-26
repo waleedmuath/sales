@@ -16,11 +16,23 @@ interface Props {
   onRelease: (id: string) => void
 }
 
+/** Seconds left for the guests at the table to answer for a new phone's order (the server's VOUCH_MS, two minutes). */
+const VOUCH_S = 120
+const waitOf = (o: SystemOrder, now: number) => Math.max(0, Math.ceil(VOUCH_S - (now - o.ts) / 1000))
+
 /** Orders still in the kitchen. Cancelling asks for a second tap so a stray touch cannot lose an order. */
 export function OpenOrders({ orders, onCancel, onSettle, onRelease }: Props) {
   const t = useT(S)
   const { lang } = usePrefs()
   const [confirming, setConfirming] = useState<string | null>(null)
+  // a new phone's order waits for its table to answer: the countdown on its card moves by itself
+  const [now, setNow] = useState(() => Date.now())
+  const asking = orders.some(o => o.vouch === 'ask' && o.held)
+  useEffect(() => {
+    if (!asking) return
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [asking])
 
   useEffect(() => {
     if (!confirming) return
@@ -47,14 +59,21 @@ export function OpenOrders({ orders, onCancel, onSettle, onRelease }: Props) {
               {o.held ? <span className="chip warn">{t('held')}</span> : status !== 'done' && <span className={`chip st ${status}`}>{t(`st_${status}`)}</span>}
               {o.source === 'guest' && <span className="chip">{t('fromGuest')}</span>}
               {o.allergy && <span className="chip danger">{t('allergyOrder')}</span>}
+              {o.vouch === 'yes' && <span className="chip">{t('vouchYes')}</span>}
+              {o.vouch === 'no' && <span className="chip danger">{t('vouchNo')}</span>}
             </div>
+            {o.held && o.vouch === 'ask' && (
+              <p className="open-lines">
+                <span className="chip warn">{waitOf(o, now) > 0 ? t('vouchAsk', { s: waitOf(o, now) }) : t('vouchNone')}</span>
+              </p>
+            )}
             <p className="open-lines">
               {o.lines.map(l => `${l.qty}× ${itemName(l.id, lang)}${milkName(l.milk, lang) ? ` (${milkName(l.milk, lang)})` : ''}`).join(' · ')}
             </p>
             {o.note && <p className="open-lines">✎ {o.note}</p>}
             {o.held && (
               <div className="open-bot">
-                <button type="button" className="btn sm go" onClick={() => onRelease(o.id)}>{t('release')}</button>
+                <button type="button" className="btn sm go" disabled={o.vouch === 'ask' && waitOf(o, now) > 0} onClick={() => onRelease(o.id)}>{t('release')}</button>
               </div>
             )}
             <div className="open-bot">

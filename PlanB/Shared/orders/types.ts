@@ -53,6 +53,8 @@ export interface SystemOrder {
   cancelled?: boolean
   /** waiting for the cashier to send it to the kitchen (the owner's "cashier first" setting) */
   held?: boolean
+  /** a phone that joined an open table ordered this: 'ask' waits for the phones already at the table, 'yes' they said it is theirs, 'no' they did not */
+  vouch?: 'ask' | 'yes' | 'no'
   source: OrderSource
   lines: OrderLine[]
   pay?: PayMethod

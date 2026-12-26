@@ -7,10 +7,10 @@ export interface BranchTable { id: string; seats: number }
 export const STARTING_TABLES: readonly BranchTable[] = Array.from({ length: 10 }, (_, i) => ({ id: String(i + 1).padStart(2, '0'), seats: 4 }))
 
 /** What a guest asked for from the table: the waiter, the bill, water or cutlery; `button` is the physical call button. */
-export type CallKind = 'waiter' | 'bill' | 'water' | 'cutlery' | 'button' | 'unpaid'
-export const CALL_KINDS: readonly CallKind[] = ['waiter', 'bill', 'water', 'cutlery', 'button', 'unpaid']
+export type CallKind = 'waiter' | 'bill' | 'water' | 'cutlery' | 'button' | 'unpaid' | 'seat'
+export const CALL_KINDS: readonly CallKind[] = ['waiter', 'bill', 'water', 'cutlery', 'button', 'unpaid', 'seat']
 
-/** What a guest may ask for from their phone. `button` is the physical button; `unpaid` is raised by the system when a table empties with an order not paid. */
+/** What a guest may ask for from their phone. `button` is the physical button; `unpaid` is raised by the system when a table empties with an order not paid; `seat` is the first phone at a table, waiting for the waiter to let it in. */
 export const GUEST_CALL_KINDS: readonly CallKind[] = ['waiter', 'bill', 'water', 'cutlery']
 
 export interface Call { table: string; kind: CallKind; ts: number }

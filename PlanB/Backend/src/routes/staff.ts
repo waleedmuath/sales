@@ -28,7 +28,7 @@ import { getIngredients, getMenu, ingredientMap, menuIndex, stockMoves, stockOf 
 import { cancelOrder, orderRow, closeFolio, createOrder, openFolios, ordersBetween, releaseOrder, screenOrders, setOrderStatus, settleOrder } from '../store/orders.ts'
 import { closeShift, openShift, shiftState } from '../store/shifts.ts'
 import { audioState, audioTag, controlAudio, saveAudio } from '../store/audio.ts'
-import { closeTableStmts, openTable, unpaidAt } from '../store/presence.ts'
+import { closeTableStmts, openTable, seatTable, unpaidAt } from '../store/presence.ts'
 import { wasteAdvice } from '../store/waste.ts'
 import { clearBillStmts, getBill, payShare, setSplit } from '../store/bills.ts'
 import { flushFotara, fotaraOfOrder, fotaraView, getFotara } from '../store/fotara.ts'
@@ -407,7 +407,17 @@ async function applyEvent(c: Ctx<Env>, branchId: string, type: string, p: Record
       // new guests sit down: a new key, so a new link for them; every older link stays dead
       const table = text(p.table, 16)
       if (!(await first(env, 'SELECT 1 FROM branch_tables WHERE branch_id = ? AND id = ?', branchId, table))) fail(404, 'unknown table')
-      return ok({ table, key: await openTable(env, branchId, table) })
+      const key = await openTable(env, branchId, table)
+      // a phone already waiting at the table sits down with it
+      await seatTable(env, branchId, table, true)
+      return ok({ table, key })
+    }
+
+    case 'table.seat': {
+      // the first phone at a table: the waiter sees the guests sitting there and lets the phone in, or refuses it
+      const table = text(p.table, 16)
+      if (!(await first(env, 'SELECT 1 FROM branch_tables WHERE branch_id = ? AND id = ?', branchId, table))) fail(404, 'unknown table')
+      return ok({ table, key: await seatTable(env, branchId, table, p.yes !== false) })
     }
 
     case 'table.call.clear': {

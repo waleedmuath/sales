@@ -40,8 +40,13 @@ export interface WalletLinks { apple: string | null; google: string | null }
  *   locate     the position is needed   far       too far from the café
  *   empty      a camera sees nobody there   ended  the table was closed, scan again
  *   blocked    the café stopped this account    login  not signed in
+ *   wait       the first phone at the table: the waiter lets it in
+ *   refused    the guests at the table said this phone's order was not theirs
  */
-export type Presence = 'unknown' | 'ok' | 'login' | 'locate' | 'far' | 'empty' | 'ended' | 'closed' | 'blocked' | 'offline';
+export type Presence = 'unknown' | 'ok' | 'login' | 'locate' | 'far' | 'empty' | 'ended' | 'closed' | 'blocked' | 'offline' | 'wait' | 'refused';
+
+/** A new phone's order the guests at this table are asked about ("is this yours?"). */
+export interface TableAsk { id: string; no: number; ts: number; total: number; name: string; lines: { id: string; qty: number; size?: string }[] }
 
 const here = (): Promise<{ lat: number; lng: number; acc: number } | null> =>
   new Promise(resolve => {
@@ -224,14 +229,16 @@ export function useServer(lang: 'ar' | 'en') {
     const pos = config.presence.locate ? await here() : null;
     if (config.presence.locate && !pos) { setPresence('locate'); return 'locate'; }
     try {
-      await api('/api/table/join', { body: { b: config.branch.id, t: tableNumber ?? 'counter', k: (params().get('k') ?? '').trim(), ...(pos ?? {}) } });
-      setPresence('ok');
+      const r = await api<{ state?: string }>('/api/table/join', { body: { b: config.branch.id, t: tableNumber ?? 'counter', k: (params().get('k') ?? '').trim(), ...(pos ?? {}) } });
       setAway(null);
+      // the first phone at a table waits for the waiter to let it in
+      if (r.state === 'seat') { setPresence('wait'); return 'wait'; }
+      setPresence('ok');
       return 'ok';
     } catch (e) {
       const err = e instanceof ApiError ? e : null;
       const why = String(err?.body.error ?? '');
-      const p: Presence = why === 'too far' ? 'far' : why === 'location required' ? 'locate' : why === 'table empty' ? 'empty' : why === 'blocked' ? 'blocked' : why === 'table closed' || why === 'old link' ? 'closed' : err?.status === 401 ? 'login' : 'offline';
+      const p: Presence = why === 'too far' ? 'far' : why === 'location required' ? 'locate' : why === 'table empty' ? 'empty' : why === 'blocked' ? 'blocked' : why === 'table closed' || why === 'old link' ? 'closed' : why === 'refused by table' ? 'refused' : err?.status === 401 ? 'login' : 'offline';
       if (p === 'far') setAway(Number(err?.body.metres) || null);
       setPresence(p);
       return p;
@@ -261,7 +268,41 @@ export function useServer(lang: 'ar' | 'en') {
     // the guest's hour ran out: renew it by itself on the same link; only a closed table stays 'ended'
     if (e instanceof ApiError && e.status === 403 && e.body.error === 'scan table') { setPresence('ended'); void joinRef.current?.(); }
     if (e instanceof ApiError && e.status === 403 && e.body.error === 'blocked') setPresence('blocked');
+    if (e instanceof ApiError && e.status === 403 && e.body.error === 'wait waiter') setPresence('wait');
+    if (e instanceof ApiError && e.status === 403 && e.body.error === 'refused by table') setPresence('refused');
   }, []);
+
+  // waiting for the waiter: ask again every few seconds, so the page opens by itself once they let the phone in
+  useEffect(() => {
+    if (presence !== 'wait') return;
+    const id = setInterval(() => { if (document.visibilityState !== 'hidden') void joinRef.current?.(); }, 5000);
+    return () => clearInterval(id);
+  }, [presence]);
+
+  /* ---------- the table answers for a new phone ---------- */
+
+  const [asks, setAsks] = useState<TableAsk[]>([]);
+  const [waitingTable, setWaitingTable] = useState<string[]>([]);
+  const loadAsks = useCallback(async () => {
+    if (!config?.branch || !tableNumber || !getToken()) return;
+    try {
+      const r = await api<{ asks: TableAsk[]; mine: string[] }>(`/api/table/asks?b=${encodeURIComponent(config.branch.id)}&t=${tableNumber}`);
+      setAsks(r.asks); setWaitingTable(r.mine);
+    } catch (e) { ended(e); }
+  }, [config?.branch, tableNumber, ended]);
+  useEffect(() => {
+    if (presence !== 'ok' || !tableNumber || !signedIn) { setAsks([]); setWaitingTable([]); return; }
+    void loadAsks();
+    const id = setInterval(() => { if (document.visibilityState !== 'hidden') void loadAsks(); }, 5000);
+    return () => clearInterval(id);
+  }, [presence, tableNumber, signedIn, loadAsks]);
+  /** "yes, ours" or "not ours" for a new phone's order at this table. */
+  const vouch = useCallback(async (order: string, yes: boolean) => {
+    if (!config?.branch || !tableNumber) return;
+    setAsks(a => a.filter(x => x.id !== order));
+    try { await api('/api/table/vouch', { body: { b: config.branch.id, t: tableNumber, order, yes } }); } catch (e) { ended(e); }
+    void loadAsks();
+  }, [config?.branch, tableNumber, ended, loadAsks]);
 
   /* ---------- signing in with the phone ---------- */
 
@@ -410,7 +451,7 @@ export function useServer(lang: 'ar' | 'en') {
     orders, toRate, history, loadHistory,
     requestCode, verifyCode, register, quickStart, signOut, deleteAccount, saveProfile, signInWithToken: afterSignIn,
     cart, setCart, placeOrder, collected, cancelOrder, rate, requestService, sendFeedback, loadBill, updateBill,
-    presence, away, join
+    presence, away, join, asks, waitingTable, vouch, loadAsks
   };
 }
 

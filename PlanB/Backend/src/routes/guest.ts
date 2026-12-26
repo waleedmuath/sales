@@ -15,7 +15,7 @@ import { smsReady } from '../messaging/sms.ts'
 import { bump, emit, getBranch, listBranches, publicBranch, tablesOf } from '../store/branch.ts'
 import { getCustomer, parseProfile, updateCustomer } from '../store/customers.ts'
 import { menuFor } from '../store/menu.ts'
-import { cancelOrder, createOrder, etaMinutes, memberOrders, orderRow, toOrder } from '../store/orders.ts'
+import { cancelOrder, createOrder, etaMinutes, memberOrders, orderRow, toOrder, VOUCH_MS } from '../store/orders.ts'
 import { joinTable, MAX_UNPAID, positionOf, requireNear, requireTableSession, unpaidOf } from '../store/presence.ts'
 import { pairModel } from '../store/suggest.ts'
 import { walletLinks, walletReady } from '../wallet/index.ts'
@@ -111,8 +111,70 @@ export function guestRoutes(r: Router<Env>) {
     const lat = num(body.lat, -90, 90)
     const lng = num(body.lng, -180, 180)
     const pos = lat !== null && lng !== null ? { lat, lng, accuracy: num(body.acc, 0, 100000) ?? undefined } : null
-    const { expires } = await joinTable(c.env, member, branch.id, table, pos, text(body.k, 32))
-    return json({ ok: true, expires })
+    const { expires, state } = await joinTable(c.env, member, branch.id, table, pos, text(body.k, 32))
+    return json({ ok: true, expires, state })
+  })
+
+  /**
+   * What the phones seated at a table are asked: orders from a phone that joined after them, waiting for
+   * "yes, ours" or "not ours". A phone that is itself new sees only its own orders that wait.
+   */
+  r.get('/api/table/asks', async c => {
+    const member = await requireCustomer(c)
+    const branch = await getBranch(c.env, text(c.url.searchParams.get('b'), 40))
+    const table = text(c.url.searchParams.get('t'), 16)
+    if (!isTableId(table)) fail(400, 'unknown table')
+    const state = await requireTableSession(c.env, member, branch.id, table)
+    const rows = await all<{ id: string; no: number; ts: number; lines: string; total: number; guest: string | null; member_id: string | null }>(c.env,
+      `SELECT id, no, ts, lines, total, guest, member_id FROM orders WHERE branch_id = ? AND table_id = ? AND vouch = 'ask' AND cancelled = 0 AND held = 1 ORDER BY ts`, branch.id, table)
+    const view = (r: typeof rows[number]) => ({
+      id: r.id, no: r.no, ts: r.ts, total: r.total,
+      // the guest's app names each line from its menu
+      lines: (JSON.parse(r.lines || '[]') as { id: string; qty: number; size?: string }[]).map(l => ({ id: l.id, qty: l.qty, ...(l.size ? { size: l.size } : {}) })),
+      // a first name helps the table know their friend; no phone number is shown
+      name: (() => { try { return String((JSON.parse(r.guest || '{}') as { name?: string }).name ?? '').split(' ')[0].slice(0, 20) } catch { return '' } })()
+    })
+    return json({
+      state, waitMs: VOUCH_MS,
+      asks: state === 'ok' ? rows.filter(r => r.member_id !== member).map(view) : [],
+      mine: rows.filter(r => r.member_id === member).map(r => r.id)
+    })
+  })
+
+  /** A phone seated at the table answers for a new phone's order: "yes, ours" seats that phone too, "not ours" cancels it. */
+  r.post('/api/table/vouch', async c => {
+    const member = await requireCustomer(c)
+    const body = await readJson(c.req)
+    const branch = await getBranch(c.env, text(body.b, 40))
+    const table = text(body.t, 16)
+    if (!isTableId(table)) fail(400, 'unknown table')
+    if ((await requireTableSession(c.env, member, branch.id, table)) !== 'ok') fail(403, 'not seated')
+    await limit(c.env, `vouch:${branch.id}:${table}:${member}`, 60, 10 * 60_000)
+    const row = await orderRow(c.env, text(body.order, 64))
+    if (!row || row.branch_id !== branch.id || row.table_id !== table || row.member_id === member) fail(404, 'unknown order')
+    if (row!.vouch !== 'ask' || row!.cancelled) return json({ ok: true, already: true, order: toOrder(row!) })
+    const yes = body.yes === true
+    if (yes) {
+      await batch(c.env, [
+        stmt(c.env, `UPDATE orders SET vouch = 'yes' WHERE id = ?`, row!.id),
+        // one "yes" seats the new phone: its next orders go straight to the cashier
+        stmt(c.env, `UPDATE table_sessions SET state = 'ok' WHERE member_id = ? AND branch_id = ? AND table_id = ? AND state = 'new'`, row!.member_id, branch.id, table),
+        emit(c.env, branch.id, 'order.vouch', { id: row!.id, no: row!.no, table, yes: true }),
+        bump(c.env, branch.id)
+      ])
+    } else {
+      await batch(c.env, [
+        stmt(c.env, `UPDATE orders SET vouch = 'no' WHERE id = ?`, row!.id),
+        // "not ours": this phone orders nothing more at this visit, and its other waiting orders go too
+        stmt(c.env, `UPDATE table_sessions SET state = 'out' WHERE member_id = ? AND branch_id = ? AND table_id = ?`, row!.member_id, branch.id, table),
+        emit(c.env, branch.id, 'order.vouch', { id: row!.id, no: row!.no, table, yes: false })
+      ])
+      const others = await all<{ id: string }>(c.env, `SELECT id FROM orders WHERE branch_id = ? AND table_id = ? AND member_id = ? AND vouch = 'ask' AND cancelled = 0`, branch.id, table, row!.member_id)
+      for (const o of [row!, ...others.filter(o => o.id !== row!.id)]) {
+        await cancelOrder(c.env, branch.id, o.id, { actor: `guest:${member}`, name: null, reason: 'not ours (table)' })
+      }
+    }
+    return json({ ok: true, order: toOrder((await orderRow(c.env, row!.id))!) })
   })
 
   /** The table's quick buttons: the waiter, the bill, water, cutlery. The waiter's screen shows them with the table number. */
@@ -238,12 +300,13 @@ export function guestRoutes(r: Router<Env>) {
     // the restaurant's subscription ran out (past its grace days): ordering from the phone stops, the till still works
     if ((await subscription(c.env))?.state === 'suspended') fail(402, 'subscription')
     const table = text(body.table, 16) || COUNTER
-    await requireTableSession(c.env, id, branch.id, table)
+    const seat = await requireTableSession(c.env, id, branch.id, table)
     // still inside the café now, not only when the table was opened
     requireNear(branch, (await getSettings(c.env)).presenceRadius, positionOf(body))
     await limit(c.env, `order:${id}`, 10, 10 * 60_000)
     if ((await unpaidOf(c.env, id)) >= MAX_UNPAID) fail(429, 'unpaid orders', { max: MAX_UNPAID })
-    const res = await createOrder(c.env, branch.id, { ...body, table, takeaway: table === COUNTER, pay: undefined }, 'guest', member)
+    // a phone that joined an open table: the phones already seated there are asked whether this order is theirs
+    const res = await createOrder(c.env, branch.id, { ...body, table, takeaway: table === COUNTER, pay: undefined }, 'guest', member, seat === 'new' ? { vouch: 'ask' } : {})
     return json({ ok: true, ...res })
   })
 

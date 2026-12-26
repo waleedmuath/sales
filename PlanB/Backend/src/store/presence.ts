@@ -20,10 +20,18 @@ import { bump, emit, getBranch } from './branch.ts'
                          empty, or nothing happened at the table for IDLE_MS (6 hours): the table's `epoch` goes
                          up and every session of the old one dies. A guest's own session lasts SESSION_MS (an
                          hour) from their last action and renews by itself on the same link while the table is open
-    5. the right link    the table's link carries a key (`k`). Closing the table clears it, so a link kept
-                         from an earlier visit opens nothing; the staff open the table again for the next
-                         guests, which makes a new key and a new link. Within one visit the guest can leave
-                         the page and come back on the same link and keep ordering onto the same check.
+    5. who sits there    the printed QR / NFC sticker is the same for every visit (branch and table only), so a
+                         photo of it opens the page from anywhere. What lets a phone order is the table itself:
+                         - the FIRST phone at a closed table waits ('seat') until the waiter lets it in from the
+                           waiter screen, which opens the table for this visit
+                         - a phone that joins an open table ('new') may order, but each of its orders waits until
+                           a phone already seated at the table says "yes, ours" (then the new phone is seated too)
+                           or VOUCH_MS passes with no answer (then the cashier decides alone). "Not ours" cancels
+                           the order and this phone orders nothing more at this visit ('out')
+                         - a link the staff showed for this visit (with its key `k`) seats the phone at once
+                         Within one visit the guest can leave the page and come back and keep ordering onto the
+                         same check. A plain sticker's link can be copied like a QR; only an encrypted NFC tag
+                         (a new link per tap) would stop that, and the checks above hold without one.
 
   The counter (take-away) has no camera and no epoch: its session is short (30 minutes), and the
   position check is what keeps it honest.
@@ -104,22 +112,37 @@ export async function openTable(env: Env, branchId: string, table: string): Prom
   return key
 }
 
+/** Where a guest stands at a table: seated, new (their orders are asked), waiting for the waiter, or refused by the table. */
+export type SeatState = 'ok' | 'new' | 'seat' | 'out'
+const asState = (v: unknown): SeatState => v === 'new' || v === 'seat' || v === 'out' ? v : 'ok'
+
 /** Opens (or renews) a guest's session at a table, after the checks above. */
-export async function joinTable(env: Env, memberId: string, branchId: string, table: string, pos: Position | null, key = ''): Promise<{ expires: number }> {
+export async function joinTable(env: Env, memberId: string, branchId: string, table: string, pos: Position | null, key = ''): Promise<{ expires: number; state: SeatState }> {
   const [branch, s, member] = await Promise.all([
     getBranch(env, branchId), getSettings(env),
     first<{ blocked: number }>(env, 'SELECT blocked FROM customers WHERE id = ?', memberId)
   ])
   if (member?.blocked) fail(403, 'blocked')
   let epoch = 0
+  let state: SeatState = 'ok'
   if (table !== COUNTER) {
-    const row = (await tableRow(env, branchId, table)) ?? fail(400, 'unknown table')
-    // a closed table (paid, closed by the waiter, or left idle) opens only after the staff open it again
-    if (!row!.link_key || await closedIfIdle(env, branchId, table, row!)) fail(403, 'table closed')
-    // this guest already sits at this visit: coming back on the same page is fine
-    const mine = await first<{ epoch: number }>(env, 'SELECT epoch FROM table_sessions WHERE member_id = ? AND branch_id = ? AND table_id = ?', memberId, branchId, table)
-    if (key !== row!.link_key && mine?.epoch !== row!.epoch) fail(403, 'old link')
+    let row = (await tableRow(env, branchId, table)) ?? fail(400, 'unknown table')
+    // a table left alone for hours closes now, and this phone is the first of a new visit
+    if (await closedIfIdle(env, branchId, table, row!)) row = (await tableRow(env, branchId, table))!
     epoch = row!.epoch
+    const open = !!row!.link_key
+    // this guest is already at this visit: coming back on the same page keeps where they stood
+    const mine = await first<{ epoch: number; state: string }>(env, 'SELECT epoch, state FROM table_sessions WHERE member_id = ? AND branch_id = ? AND table_id = ?', memberId, branchId, table)
+    const was = mine && mine.epoch === epoch ? asState(mine.state) : null
+    if (was === 'out') fail(403, 'refused by table')
+    if (open && key && key === row!.link_key) state = 'ok'            // the link the staff showed for this visit
+    else if (was) state = was
+    else if (!open) state = 'seat'                                      // first phone: the waiter lets it in
+    else {
+      // an open table: someone seated there answers for a new phone; with nobody to ask, the waiter does
+      const seated = await first<{ n: number }>(env, `SELECT COUNT(*) AS n FROM table_sessions WHERE branch_id = ? AND table_id = ? AND epoch = ? AND state = 'ok' AND expires > ?`, branchId, table, epoch, Date.now() - IDLE_MS)
+      state = seated?.n ? 'new' : 'seat'
+    }
   }
 
   requireNear(branch, s.presenceRadius, pos)
@@ -131,18 +154,50 @@ export async function joinTable(env: Env, memberId: string, branchId: string, ta
 
   const now = Date.now()
   const expires = now + (table === COUNTER ? COUNTER_SESSION_MS : Math.min(SESSION_MS, s.tableSessionMinutes * 60_000))
-  if (table !== COUNTER) await touch(env, branchId, table)
-  await run(env, `INSERT INTO table_sessions (member_id, branch_id, table_id, epoch, created, expires) VALUES (?, ?, ?, ?, ?, ?)
-    ON CONFLICT(member_id, branch_id, table_id) DO UPDATE SET epoch = excluded.epoch, expires = excluded.expires`, memberId, branchId, table, epoch, now, expires)
-  return { expires }
+  if (table !== COUNTER && state !== 'seat') await touch(env, branchId, table)
+  await run(env, `INSERT INTO table_sessions (member_id, branch_id, table_id, epoch, created, expires, state) VALUES (?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT(member_id, branch_id, table_id) DO UPDATE SET epoch = excluded.epoch, expires = excluded.expires, state = excluded.state`, memberId, branchId, table, epoch, now, expires, state)
+  if (state === 'seat') {
+    // the waiter's screen shows "someone wants to sit at table 05", with let in / refuse
+    const already = await first(env, `SELECT 1 FROM table_calls WHERE branch_id = ? AND table_id = ? AND kind = 'seat'`, branchId, table)
+    if (!already) await batch(env, [
+      stmt(env, `INSERT INTO table_calls (branch_id, table_id, kind, ts, member_id) VALUES (?, ?, 'seat', ?, ?)`, branchId, table, now, memberId),
+      emit(env, branchId, 'table.call', { table, kind: 'seat' }),
+      bump(env, branchId)
+    ])
+  }
+  return { expires, state }
+}
+
+/**
+ * The waiter answers the first phone(s) at a table. Letting them in opens the table for this visit (if
+ * it was closed) and seats every phone that waited; refusing sends them away. Returns the table's key.
+ */
+export async function seatTable(env: Env, branchId: string, table: string, yes: boolean): Promise<string | null> {
+  const row = (await tableRow(env, branchId, table)) ?? fail(404, 'unknown table')
+  let key = row!.link_key
+  if (yes && !key) key = await openTable(env, branchId, table)
+  await batch(env, [
+    yes
+      ? stmt(env, `UPDATE table_sessions SET state = 'ok' WHERE branch_id = ? AND table_id = ? AND epoch = ? AND state = 'seat'`, branchId, table, row!.epoch)
+      : stmt(env, `DELETE FROM table_sessions WHERE branch_id = ? AND table_id = ? AND state = 'seat'`, branchId, table),
+    stmt(env, `DELETE FROM table_calls WHERE branch_id = ? AND table_id = ? AND kind = 'seat'`, branchId, table),
+    ...(yes ? [stmt(env, 'UPDATE branch_tables SET last_seen = ? WHERE branch_id = ? AND id = ?', Date.now(), branchId, table)] : []),
+    emit(env, branchId, 'table.call.clear', { table, kind: 'seat' }),
+    bump(env, branchId)
+  ])
+  return key
 }
 
 /** The guest must have a live session at this table, or nothing happens. */
-export async function requireTableSession(env: Env, memberId: string, branchId: string, table: string): Promise<void> {
+export async function requireTableSession(env: Env, memberId: string, branchId: string, table: string): Promise<SeatState> {
   // only a development run skips the check: no account, the test one included, is let through on a real deploy
-  if (env.ENVIRONMENT === 'development' && env.TABLE_CHECK !== 'on') return
-  const row = await first<{ epoch: number; expires: number }>(env, 'SELECT epoch, expires FROM table_sessions WHERE member_id = ? AND branch_id = ? AND table_id = ?', memberId, branchId, table)
+  if (env.ENVIRONMENT === 'development' && env.TABLE_CHECK !== 'on') return 'ok'
+  const row = await first<{ epoch: number; expires: number; state: string }>(env, 'SELECT epoch, expires, state FROM table_sessions WHERE member_id = ? AND branch_id = ? AND table_id = ?', memberId, branchId, table)
   if (!row || row.epoch !== (await epochOf(env, branchId, table))) fail(403, 'scan table')
+  const state = asState(row!.state)
+  if (state === 'seat') fail(403, 'wait waiter')
+  if (state === 'out') fail(403, 'refused by table')
   const now = Date.now()
   if (row!.expires < now) {
     // two hours with nothing from this guest; and when the whole table was quiet that long, it closes
@@ -153,6 +208,7 @@ export async function requireTableSession(env: Env, memberId: string, branchId: 
   const ttl = table === COUNTER ? COUNTER_SESSION_MS : SESSION_MS
   await run(env, 'UPDATE table_sessions SET expires = ? WHERE member_id = ? AND branch_id = ? AND table_id = ?', now + ttl, memberId, branchId, table)
   if (table !== COUNTER) await touch(env, branchId, table)
+  return state
 }
 
 /**

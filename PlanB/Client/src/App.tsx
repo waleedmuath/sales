@@ -14,6 +14,7 @@ import { BottomSheet } from './components/BottomSheet';
 import { MenuPortal } from './components/MenuPortal';
 import { NotificationBanner } from './components/NotificationBanner';
 import { Toast } from './components/Toast';
+import { TableAsk } from './components/TableAsk';
 import { keepFullscreenOnTap } from './utils/fullscreen';
 import { useBackLevels } from './utils/backStack';
 import { PREVIEW } from './constants/cafe';
@@ -107,6 +108,7 @@ const MainLayout: React.FC = () => {
       <BottomSheet />
       <MenuPortal />
       <NotificationBanner />
+      <TableAsk />
       <Toast />
     </>
   );

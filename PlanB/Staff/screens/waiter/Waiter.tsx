@@ -84,6 +84,12 @@ export function Waiter() {
     try { localStorage.setItem(MUTE_KEY, next ? '1' : '0') } catch { /* storage blocked */ }
   }
 
+  /** the first phone at a table: the waiter looks, and lets it in (the table opens for this visit) or not */
+  const seat = async (table: string, yes: boolean) => {
+    setFailed(!(await sendEvent('table.seat', { table, yes })))
+    await refresh()
+    await linksQ.refresh()
+  }
   const answer = async (table: string, kind: string) => {
     const ok = await sendEvent('table.call.clear', { table, kind })
     setFailed(!ok)
@@ -219,7 +225,14 @@ export function Waiter() {
                 <div className="qi-top"><b>{t('table', { n: c.table })}</b><span className="qi-t">{clock(now - c.ts)}</span></div>
                 <p>{t(`call_${c.kind}`)}{c.kind === 'bill' ? ` · ${t('billAtCashier')}` : ''}</p>
                 {/* the bill call stays until the cashier takes the money */}
-                {c.kind !== 'bill' && <button type="button" className="btn go" onClick={() => { void answer(c.table, c.kind) }}>{t('answered')}</button>}
+                {c.kind === 'seat'
+                  ? (
+                    <div className="qi-b">
+                      <button type="button" className="btn go" onClick={() => { void seat(c.table, true) }}>{t('seatYes')}</button>
+                      <button type="button" className="btn ghost" onClick={() => { void seat(c.table, false) }}>{t('seatNo')}</button>
+                    </div>
+                  )
+                  : c.kind !== 'bill' && <button type="button" className="btn go" onClick={() => { void answer(c.table, c.kind) }}>{t('answered')}</button>}
               </li>
             ))}
             {lost.filter(l => here(l.table)).map(l => (

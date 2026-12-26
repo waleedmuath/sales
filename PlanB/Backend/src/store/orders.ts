@@ -21,7 +21,7 @@ export interface OrderRow {
   cancelled: number; source: string; lines: string; pay: string | null; paid: number; note: string | null; member_id: string | null
   guest: string | null; allergy: string | null; subtotal: number; discount: number; discount_reason: string | null; tax: number; total: number
   usage: string | null; cost: number; costed: number; pointed: number; rewarded: number; ready_ts: number | null; done_ts: number | null
-  held?: number; folio_pay?: string | null
+  held?: number; folio_pay?: string | null; vouch?: string | null
 }
 
 export function toOrder(r: OrderRow): SystemOrder {
@@ -29,7 +29,7 @@ export function toOrder(r: OrderRow): SystemOrder {
     id: r.id, branchId: r.branch_id, no: r.no, ts: r.ts, table: r.table_id, takeaway: !!r.takeaway, status: r.status as OrderStatus,
     stations: parse<Record<string, OrderStatus>>(r.stations, {}), source: r.source as OrderSource, lines: parse<OrderLine[]>(r.lines, []),
     subtotal: r.subtotal, tax: r.tax, total: r.total, cost: r.cost, costed: !!r.costed,
-    ...(r.cancelled ? { cancelled: true } : {}), ...(r.held ? { held: true } : {}), ...(r.pay ? { pay: r.pay as PayMethod } : {}), ...(r.paid ? { paid: true } : {}),
+    ...(r.cancelled ? { cancelled: true } : {}), ...(r.held ? { held: true } : {}), ...(r.vouch === 'ask' || r.vouch === 'yes' || r.vouch === 'no' ? { vouch: r.vouch } : {}), ...(r.pay ? { pay: r.pay as PayMethod } : {}), ...(r.paid ? { paid: true } : {}),
     ...(r.note ? { note: r.note } : {}), ...(r.member_id ? { member: r.member_id } : {}), ...(r.guest ? { guest: parse(r.guest, undefined) } : {}),
     ...(r.allergy ? { allergy: parse<AllergyAlert | undefined>(r.allergy, undefined) } : {}),
     ...(r.discount ? { discount: r.discount, ...(r.discount_reason ? { discountReason: r.discount_reason } : {}) } : {}),
@@ -93,7 +93,7 @@ async function priceLines(env: Env, branchId: string, raw: unknown, member: Cust
  * Creates an order: checked, priced, stock taken out, a loyalty point given, the kitchen told. A sender
  * that retries with the same id gets the same order back.
  */
-export async function createOrder(env: Env, branchId: string, raw: Record<string, unknown>, source: OrderSource, member: Customer | null): Promise<{ order: SystemOrder; customer?: Customer }> {
+export async function createOrder(env: Env, branchId: string, raw: Record<string, unknown>, source: OrderSource, member: Customer | null, opts: { vouch?: 'ask' } = {}): Promise<{ order: SystemOrder; customer?: Customer }> {
   const input = raw as unknown as Partial<NewOrderInput>
   const id = text(input.id, 64)
   if (!/^[\w-]{6,64}$/.test(id)) fail(400, 'bad id')
@@ -138,14 +138,14 @@ export async function createOrder(env: Env, branchId: string, raw: Record<string
 
   await batch(env, [
     stmt(env, `INSERT INTO orders (id, branch_id, no, ts, table_id, takeaway, status, stations, source, lines, pay, paid, note, member_id, guest, allergy,
-      subtotal, discount, discount_reason, tax, total, usage, cost, costed, pointed, rewarded, held) VALUES (?, ?, ?, ?, ?, ?, 'received', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      subtotal, discount, discount_reason, tax, total, usage, cost, costed, pointed, rewarded, held, vouch) VALUES (?, ?, ?, ?, ?, ?, 'received', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       id, branchId, no, now, table, input.takeaway === true || table === COUNTER && source === 'guest' ? 1 : 0, JSON.stringify(stations), source, JSON.stringify(lines),
       pay, pay ? 1 : 0, note, member?.id ?? null, member ? JSON.stringify(guestOf(member)) : null, allergy ? JSON.stringify(allergy) : null,
-      subtotal, discount, rewarded ? 'reward' : null, taxAmount, total, JSON.stringify(usage), cost, costed ? 1 : 0, earnsNow ? 1 : 0, rewarded ? 1 : 0, held),
+      subtotal, discount, rewarded ? 'reward' : null, taxAmount, total, JSON.stringify(usage), cost, costed ? 1 : 0, earnsNow ? 1 : 0, rewarded ? 1 : 0, held, opts.vouch ?? null),
     ...stockMoves(env, branchId, usage, -1, 'order', id, now),
     ...(pay ? ledger(env, branchId, 'order', id, pay, total) : []),
     ...(member ? [stmt(env, `UPDATE customers SET points = points + ?, rewards_used = rewards_used + ?, last_visit = ?, last_branch = ? WHERE id = ?`, earnsNow ? 1 : 0, rewarded ? 1 : 0, now, branchId, member.id)] : []),
-    emit(env, branchId, 'order.created', { id, no, table, source, items: lines.reduce((s, l) => s + l.qty, 0), total, allergy: !!allergy, ...(held ? { held: true } : {}) }),
+    emit(env, branchId, 'order.created', { id, no, table, source, items: lines.reduce((s, l) => s + l.qty, 0), total, allergy: !!allergy, ...(held ? { held: true } : {}), ...(opts.vouch ? { vouch: opts.vouch } : {}) }),
     bump(env, branchId)
   ])
   // paid at the till: its tax invoice is queued (store/fotara.ts; nothing when the link is off)
@@ -179,12 +179,17 @@ export async function setOrderStatus(env: Env, branchId: string, id: string, sta
   return next
 }
 
+/** How long the phones at a table have to say whether a new phone's order is theirs, before the cashier decides alone. */
+export const VOUCH_MS = 2 * 60_000
+
 /** The cashier sends a guest's held order on to the kitchen. */
 export async function releaseOrder(env: Env, branchId: string, id: string): Promise<SystemOrder> {
   const row = await orderRow(env, id)
   if (!row || row.branch_id !== branchId) return fail(404, 'unknown order')
   if (row.cancelled) return fail(409, 'cancelled')
   if (!row.held) return toOrder(row)
+  // a new phone's order: the phones at the table are asked first; the cashier decides only once they said yes or did not answer
+  if (row.vouch === 'ask' && Date.now() - row.ts < VOUCH_MS) return fail(409, 'table asked', { wait: Math.ceil((row.ts + VOUCH_MS - Date.now()) / 1000) })
   // the kitchen's timers start now, when it first sees the order
   const now = Date.now()
   await batch(env, [

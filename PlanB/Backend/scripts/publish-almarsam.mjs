@@ -206,12 +206,10 @@ if (d.url !== oldUrl) {
   if (!d.ok) stop(`Publishing failed:\n${d.out}`)
 }
 
-const keys = run(`${W} d1 execute ${DB} --remote -c ${CONFIG} --json --command "SELECT id, link_key FROM branch_tables WHERE branch_id = 'test' AND id = '05'"`)
-const k5 = keys.out.match(/"link_key":\s*"([0-9a-f]+)"/)?.[1] ?? ''
 console.log(`
 ✔ Almarsam Salas (test copy) is online:
 
-  Guest, table 05:   ${d.url}/?b=test&t=05${k5 ? `&k=${k5}` : ''}
+  Guest, table 05:   ${d.url}/?b=test&t=05   (the printed QR: the waiter lets the first phone in)
   Owner console:     ${d.url}/admin/
   Staff screens:     ${d.url}/staff/
   Cashier:           ${d.url}/staff/#/cashier
